@@ -652,31 +652,47 @@
   body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
   body.compact #focus-done { grid-column: 1 / -1; }
 
-  /* iPhone tab bar */
+  /* iPhone menu: a glass button that expands into the sections */
   #tabbar { display: none; }
   body.compact #tabbar {
-    position: fixed; z-index: 1160; left: calc(.75rem + var(--safe-l)); right: calc(.75rem + var(--safe-r));
-    bottom: calc(max(.5rem, var(--safe-b) - .35rem));
-    height: 62px; border-radius: 999px; padding: 0 .35rem;
-    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    position: fixed; z-index: 1160;
+    right: calc(1rem + var(--safe-r)); bottom: calc(max(.75rem, var(--safe-b) - .25rem));
+    height: 58px; padding: 4px; border-radius: 999px;
+    display: flex; align-items: center; gap: 2px;
   }
-  #tabbar button {
-    height: 52px; margin: 0 2px; border-radius: 999px; color: var(--muted);
+  body.compact #tabbar { background: var(--glass-tint-strong); }
+  #history-drawer button > span > span.text-xs { display: block; margin-top: .1rem; }
+  .tab-items {
+    display: flex; align-items: center; gap: 2px; overflow: hidden;
+    max-width: 0; opacity: 0; pointer-events: none;
+    transition: max-width .38s cubic-bezier(.32,1.25,.5,1), opacity .2s ease;
+  }
+  #tabbar.expanded .tab-items { max-width: 290px; opacity: 1; pointer-events: auto; }
+  #tabbar .tab-items button {
+    width: 66px; height: 50px; border-radius: 999px; color: var(--muted); flex: none;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
   }
-  #tabbar button svg { width: 23px; height: 23px; }
-  #tabbar button.active { color: var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  #tabbar .tab-items button svg { width: 22px; height: 22px; }
+  #tabbar .tab-items button.active { color: var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  #tab-toggle {
+    width: 50px; height: 50px; border-radius: 50%; flex: none; color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center; position: relative;
+  }
+  #tab-toggle svg { width: 22px; height: 22px; position: absolute; transition: opacity .2s ease, transform .3s cubic-bezier(.32,1.25,.5,1); }
+  #tab-toggle .ic-close { opacity: 0; transform: rotate(-90deg) scale(.6); }
+  #tabbar.expanded #tab-toggle .ic-menu { opacity: 0; transform: rotate(90deg) scale(.6); }
+  #tabbar.expanded #tab-toggle .ic-close { opacity: 1; transform: none; }
+  #tabbar.expanded #tab-toggle { background: color-mix(in srgb, var(--text) 8%, transparent); }
   #tabbar button:active { transform: scale(.94); }
-  body.compact > .max-w-6xl { padding-bottom: calc(7rem + var(--safe-b)); }
+  body.compact > .max-w-6xl { padding-bottom: calc(6rem + var(--safe-b)); }
   body.compact #history-drawer > .overflow-y-auto { padding-bottom: calc(6.5rem + var(--safe-b)); }
-  body.compact #history-close { display: none; }
   body.compact #drawer-title { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
   body.compact .drawer-tab[data-tab="add"], body.compact .drawer-tab[data-tab="todo"],
   body.compact .drawer-tab[data-tab="history"] { display: none; }
   body.compact #history-drawer[data-tab="add"] #drawer-seg, body.compact #history-drawer[data-tab="todo"] #drawer-seg,
   body.compact #history-drawer[data-tab="history"] #drawer-seg { display: none; }
-  body.compact #mini-player { bottom: calc(max(.5rem, var(--safe-b) - .35rem) + 70px); }
+  body.compact #mini-player { bottom: calc(max(.75rem, var(--safe-b) - .25rem) + 68px); }
   body.compact #focus-overlay { z-index: 1300; }
 
   /* Accessibility settings */
@@ -833,13 +849,18 @@
 <div id="toast-wrap"></div>
 
 <!-- Sidebar -->
-<!-- iPhone tab bar -->
+<!-- iPhone menu: one button that expands into the sections -->
 <nav id="tabbar" aria-label="Sections">
-  <button data-go="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/></svg><span>Today</span></button>
-  <button data-go="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
-  <button data-go="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>To-do</span></button>
-  <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
-  <button data-go="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><span>More</span></button>
+  <div class="tab-items" id="tab-items">
+    <button data-go="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
+    <button data-go="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>To-do</span></button>
+    <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
+    <button data-go="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><span>More</span></button>
+  </div>
+  <button id="tab-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="tab-items">
+    <svg class="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <svg class="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
 </nav>
 <div id="history-scrim" class="hidden"></div>
 <aside id="history-drawer" aria-label="Menu">
@@ -987,6 +1008,27 @@
           </span>
           <span class="switch" id="sw-autoadd"></span>
         </button>
+
+        <div id="locktimer-setting">
+          <button id="set-locktimer" class="w-full flex items-center justify-between gap-3 text-left">
+            <span>
+              <span class="text-sm font-semibold block">Lock Screen timer</span>
+              <span class="text-xs" style="color:var(--muted)">Starts the iPhone Clock timer for your task, so the countdown shows on the Lock Screen and in the Dynamic Island.</span>
+            </span>
+            <span class="switch" id="sw-locktimer"></span>
+          </button>
+          <details class="mt-2 text-xs" style="color:var(--muted)">
+            <summary class="cursor-pointer font-semibold" style="color:var(--accent)">One-time setup (1 minute)</summary>
+            <ol class="list-decimal ml-5 mt-2 space-y-1">
+              <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+              <li>Add the action <b>Start Timer</b>.</li>
+              <li>Tap its number, choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
+              <li>Name the shortcut exactly <b>Homework Timer</b>.</li>
+              <li>Turn this switch on, then press <b>Test</b>.</li>
+            </ol>
+            <button id="locktimer-test" class="mt-2 px-4 rounded-lg text-xs font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:32px">Test (1 minute timer)</button>
+          </details>
+        </div>
 
         <button id="set-durations" class="w-full flex items-center justify-between gap-3 text-left">
           <span>
@@ -1235,7 +1277,8 @@ const DEFAULT_SETTINGS = {
   focusSchedule: 'next',   // 'none' | 'next' | 'all'
   focusMusic: true,
   focusWorked: true,
-  focusClock: false
+  focusClock: false,
+  lockTimer: false         // start a Clock timer through Shortcuts (iPhone Live Activity)
 };
 let settings = { ...DEFAULT_SETTINGS };
 let themeIsLight = false;
@@ -1793,7 +1836,7 @@ function closeHistory() {
 const MORE_TABS = ['upcoming', 'music', 'settings'];
 function syncTabbar() {
   const open = $('history-drawer').classList.contains('open');
-  const key = !open ? 'home' : MORE_TABS.includes(currentDrawerTab) ? 'more' : currentDrawerTab;
+  const key = !open ? null : MORE_TABS.includes(currentDrawerTab) ? 'more' : currentDrawerTab;
   document.querySelectorAll('#tabbar [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === key));
   $('history-drawer').dataset.tab = currentDrawerTab;
 }
@@ -2546,7 +2589,7 @@ function renderSettingsPanel() {
   [['sw-smart', 'smartDurations'], ['sw-chime', 'chime'],
    ['sw-autoadd', 'autoAdd'], ['sw-durations', 'showDurations'],
    ['sw-focusmusic', 'focusMusic'], ['sw-focusworked', 'focusWorked'],
-   ['sw-focusclock', 'focusClock']]
+   ['sw-focusclock', 'focusClock'], ['sw-locktimer', 'lockTimer']]
     .forEach(([id, key]) => $(id).classList.toggle('on', !!settings[key]));
 
   document.querySelectorAll('[data-focussched]').forEach(b =>
@@ -2972,6 +3015,35 @@ function computeSchedule(now = Date.now()) {
   return { started: true, rows, active, finishAt: rows.length ? cursor : null };
 }
 
+/* ------------------------------------------------------------------ *
+ * Lock Screen timer
+ *
+ * Web apps can't create Live Activities, but the iPhone's own Clock
+ * timer shows as one (Lock Screen + Dynamic Island). A one-action
+ * shortcut named "Homework Timer" starts it for the number of seconds
+ * we pass in. Only ever called from a tap, since iOS opens Shortcuts.
+ * ------------------------------------------------------------------ */
+function startLockTimer(seconds, force = false) {
+  if (!force && !settings.lockTimer) return;
+  if (!(seconds >= 5)) return;
+  const url = `shortcuts://run-shortcut?name=${encodeURIComponent('Homework Timer')}&input=text&text=${Math.round(seconds)}`;
+  window.location.href = url;
+}
+/** Seconds the next task will run if you finish the current one now. */
+function nextTaskSeconds() {
+  const info = computeSchedule();
+  if (!info.active) return 0;
+  const i = info.rows.indexOf(info.active);
+  const next = info.rows.slice(i + 1).find(r => r.state !== 'done');
+  return next ? (next.end - next.start) / 1000 : 0;
+}
+/** Seconds until the current task's start (if it hasn't started) or end. */
+function activeTaskSeconds() {
+  const a = computeSchedule().active, now = Date.now();
+  if (!a) return 0;
+  return ((a.start > now ? a.start : a.end) - now) / 1000;
+}
+
 function startSchedule() {
   if (!requireLogin('start a schedule')) return;
   if (!tonightTasks().length) {
@@ -3247,7 +3319,11 @@ function buildScheduleRow(row) {
           <button class="sched-plus px-2.5 py-2" title="More time">${CARET_UP}</button>
         </div>
       </div>`;
-    li.querySelector('.sched-done').addEventListener('click', () => setTaskDone(t.id, true));
+    li.querySelector('.sched-done').addEventListener('click', () => {
+      const secs = nextTaskSeconds();
+      setTaskDone(t.id, true);
+      startLockTimer(secs);
+    });
     li.querySelector('.sched-plus').addEventListener('click', () => stepTask(t.id, 1));
     li.querySelector('.sched-minus').addEventListener('click', () => stepTask(t.id, -1));
     return {
@@ -4195,7 +4271,12 @@ $('clear-tonight').onclick = () => {
 $('current-time').onclick = () => {
   $('schedule-start-time-input').value = new Date().toTimeString().slice(0, 5);
 };
-$('generate-schedule').onclick = () => { ensureAudio(); askForNotifications(); startSchedule(); };
+$('generate-schedule').onclick = () => {
+  // The first time, iOS asks about notifications; don't jump to Shortcuts over that prompt.
+  const asking = 'Notification' in window && Notification.permission === 'default';
+  ensureAudio(); askForNotifications(); startSchedule();
+  if (!asking && computeSchedule().active) startLockTimer(activeTaskSeconds());
+};
 $('stop-schedule').onclick = stopSchedule;
 $('break-btn').onclick = toggleBreak;
 
@@ -4301,13 +4382,23 @@ $('install-btn').onclick = async () => {
 document.querySelectorAll('.drawer-tab').forEach(btn => {
   btn.onclick = () => showDrawerTab(btn.dataset.tab);
 });
+function setMenuExpanded(on) {
+  $('tabbar').classList.toggle('expanded', on);
+  $('tab-toggle').setAttribute('aria-expanded', String(on));
+  $('tab-toggle').setAttribute('aria-label', on ? 'Close menu' : 'Open menu');
+}
+$('tab-toggle').onclick = () => setMenuExpanded(!$('tabbar').classList.contains('expanded'));
 document.querySelectorAll('#tabbar [data-go]').forEach(btn => {
   btn.onclick = () => {
     const go = btn.dataset.go;
-    if (go === 'home') { closeHistory(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-    else if (go === 'more') openHistory(MORE_TABS.includes(currentDrawerTab) ? currentDrawerTab : 'settings');
+    if (go === 'more') openHistory(MORE_TABS.includes(currentDrawerTab) ? currentDrawerTab : 'settings');
     else openHistory(go);
+    setMenuExpanded(false);
   };
+});
+// Tapping anywhere else folds the menu back up
+document.addEventListener('pointerdown', (e) => {
+  if ($('tabbar').classList.contains('expanded') && !$('tabbar').contains(e.target)) setMenuExpanded(false);
 });
 
 // Large title: the small title appears in the top bar once it scrolls away.
@@ -4325,6 +4416,12 @@ $('set-smart').onclick = () => toggleSetting('smartDurations');
 $('set-chime').onclick = () => { toggleSetting('chime'); if (settings.chime) playChime(); };
 $('set-autoadd').onclick = () => toggleSetting('autoAdd');
 $('set-durations').onclick = () => toggleSetting('showDurations');
+$('set-locktimer').onclick = () => toggleSetting('lockTimer');
+$('locktimer-test').onclick = () => startLockTimer(60, true);
+// Only iPhones and iPads have the Clock timer Live Activity
+if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)) {
+  $('locktimer-setting').classList.add('hidden');
+}
 $('set-focusmusic').onclick = () => toggleSetting('focusMusic');
 $('set-focusworked').onclick = () => toggleSetting('focusWorked');
 $('set-focusclock').onclick = () => toggleSetting('focusClock');
@@ -4398,7 +4495,10 @@ $('focus-exit').onclick = exitFocus;
 $('focus-break').onclick = toggleBreak;
 $('focus-done').onclick = () => {
   const active = computeSchedule().active;
-  if (active) setTaskDone(active.task.id, true);
+  if (!active) return;
+  const secs = nextTaskSeconds();
+  setTaskDone(active.task.id, true);
+  startLockTimer(secs);
 };
 $('focus-minus').onclick = () => {
   const active = computeSchedule().active;
@@ -4414,7 +4514,8 @@ $('history-close').onclick = closeHistory;
 $('history-scrim').onclick = closeHistory;
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (focusOn) exitFocus(); else closeHistory();
+  if ($('tabbar').classList.contains('expanded')) setMenuExpanded(false);
+  else if (focusOn) exitFocus(); else closeHistory();
 });
 
 // Phone layout is decided up front and re-decided if the window crosses 640px.
