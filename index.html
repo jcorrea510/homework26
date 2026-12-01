@@ -1044,9 +1044,18 @@ function playChime() {
 /* ------------------------------------------------------------------ *
  * Notifications
  *
- * iPhone/iPad home-screen apps can only show notifications through a
- * service worker, so register one and post through it when it's there.
+ * The schedule's notifications come from the server (the api/ folder,
+ * deployed on Vercel): every time the schedule changes, the upcoming
+ * "Time to start" / "Time's up" list is sent there, and it pushes each one
+ * at the right time even if the app has been closed for hours. If the
+ * server isn't reachable (say, the page is opened from somewhere without
+ * the api/ functions), the app falls back to notifying while it's open.
+ *
+ * iPhone/iPad only allow notifications for home-screen apps, and only
+ * through a service worker.
  * ------------------------------------------------------------------ */
+
+const PUSH_API = 'api';  // relative, so it follows wherever the page is served from
 
 let swReg = null;
 if ('serviceWorker' in navigator) {
@@ -1055,15 +1064,102 @@ if ('serviceWorker' in navigator) {
     .catch(e => console.warn("Notifications won't work without the service worker:", e));
 }
 
-/** Ask once, from a tap (iOS requires the request to come from one). */
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushKeyReady = pushSupported
+  ? fetch(`${PUSH_API}/push-key`).then(r => r.ok ? r.json() : null).then(j => j?.publicKey || null).catch(() => null)
+  : Promise.resolve(null);
+
+let pushReady = false;          // this device is subscribed and the server accepted it
+let pushPlanSig = null, pushPlanTimer = null, pushRetryAt = 0;
+
+function keyBytes(base64) {
+  const raw = atob((base64 + '='.repeat((4 - base64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+async function pushApi(path, body) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(`${PUSH_API}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text().catch(() => '')}`);
+  return r.json();
+}
+
+/** Subscribe this device and register it with the server under your account. */
+async function enablePush() {
+  try {
+    const key = await pushKeyReady;
+    if (!key || !userId || !auth?.currentUser) return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription()
+      ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    await pushApi('push-subscribe', { subscription: sub.toJSON() });
+    pushReady = true;
+    pushPlanSig = null;          // send the current plan right away
+  } catch (e) {
+    console.warn("Couldn't turn on notifications:", e);
+  }
+}
+
+/** Ask from a tap (iOS only shows the prompt when it comes from one). */
 function askForNotifications() {
   try {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then(p => { if (p === 'granted') enablePush(); });
+    } else if (Notification.permission === 'granted') {
+      enablePush();
     }
   } catch (e) { /* older browsers: no notifications, nothing else breaks */ }
 }
 
+/** After sign-in: pick notifications back up if they were already allowed. */
+function restorePush() {
+  if (pushSupported && Notification.permission === 'granted') enablePush();
+}
+
+/** What the server should send, given the schedule as it stands. */
+function planPushItems(info, now) {
+  if (!info.started || !info.active || scheduleMeta.breakStartedAt) return [];
+  const nm = r => r.task.name || 'your task';
+  const rest = info.rows.filter(r => r.state !== 'done');
+  const items = [];
+  const a = info.active;
+  if (a.start > now + 30000) {
+    items.push({ at: a.start, title: 'Time to start', body: `Start ${nm(a)} — done by ${fmtClock(a.end)}.` });
+  }
+  rest.forEach((r, i) => {
+    if (r.end <= now) return;
+    const next = rest[i + 1];
+    items.push({
+      at: r.end, title: "Time's up",
+      body: `You should be done with ${nm(r)}.` + (next ? ` Next up: ${nm(next)}.` : " That's everything for tonight."),
+    });
+  });
+  return items;
+}
+
+/** Called every render; only talks to the server when the plan actually changed. */
+function syncPushPlan(info, now) {
+  if (!pushReady || !userId || now < pushRetryAt) return;
+  const items = planPushItems(info, now);
+  const sig = JSON.stringify(items);
+  if (sig === pushPlanSig) return;
+  pushPlanSig = sig;
+  clearTimeout(pushPlanTimer);
+  pushPlanTimer = setTimeout(() => {
+    pushApi('push-plan', { items }).catch(e => {
+      console.warn("Couldn't update scheduled notifications:", e);
+      pushPlanSig = null;
+      pushRetryAt = Date.now() + 30000;
+    });
+  }, 1500);
+}
+
+/** In-app fallback, used only when the server isn't handling notifications. */
 function notify(title, body, tag) {
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -2826,6 +2922,7 @@ function paintScheduleTimes(info, now) {
     ref.fill.style.width = `${pending ? 0 : Math.min(100, ((now - row.start) / total) * 100)}%`;
   });
 
+  syncPushPlan(info, now);
   $('stop-schedule').classList.toggle('hidden', !info.started);
   $('focus-enter').classList.toggle('hidden', !info.started || !info.active);
   paintFocus(info, now);
@@ -2843,7 +2940,7 @@ function paintScheduleTimes(info, now) {
       chimedFor = key;
       if (settings.chime) playChime();
     }
-    if (!scheduleMeta.breakStartedAt) checkScheduleNotifications(info.active, now);
+    if (!scheduleMeta.breakStartedAt && !pushReady) checkScheduleNotifications(info.active, now);
   } else {
     $('finish-label').textContent = (info.started && info.rows.length) ? 'All finished' : '';
     document.title = 'Homework Hub';
@@ -3589,8 +3686,10 @@ if (auth) {
       userInfo.textContent = user.email || '';
       authButton.onclick = () => confirmAction('Sign out of Homework Hub?', 'Sign out', () => signOut(auth));
       attachListeners();
+      restorePush();
     } else {
       userId = null;
+      pushReady = false;
       authButton.textContent = 'Log in';
       userInfo.textContent = '';
       authButton.onclick = () => showAuthModal('login');

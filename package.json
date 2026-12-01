@@ -1,0 +1,11 @@
+{
+  "name": "homework-hub",
+  "private": true,
+  "type": "module",
+  "description": "Static page plus three small Vercel functions that send schedule notifications while the app is closed.",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "jose": "^5.9.6",
+    "web-push": "^3.6.7"
+  }
+}
