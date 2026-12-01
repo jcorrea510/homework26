@@ -1042,6 +1042,38 @@ function playChime() {
 }
 
 /* ------------------------------------------------------------------ *
+ * Notifications
+ *
+ * iPhone/iPad home-screen apps can only show notifications through a
+ * service worker, so register one and post through it when it's there.
+ * ------------------------------------------------------------------ */
+
+let swReg = null;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js')
+    .then(reg => { swReg = reg; })
+    .catch(e => console.warn("Notifications won't work without the service worker:", e));
+}
+
+/** Ask once, from a tap (iOS requires the request to come from one). */
+function askForNotifications() {
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  } catch (e) { /* older browsers: no notifications, nothing else breaks */ }
+}
+
+function notify(title, body, tag) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body, tag, renotify: true };
+    if (swReg) swReg.showNotification(title, opts);
+    else new Notification(title, opts);
+  } catch (e) { console.warn("Couldn't show notification:", e); }
+}
+
+/* ------------------------------------------------------------------ *
  * Modals
  * ------------------------------------------------------------------ */
 
@@ -1571,6 +1603,7 @@ function runCommand() {
     updateTaskInDb(parsed.task.id, { isTonight: true, orderIndex: Date.now() });
     showToast(`Added "${parsed.task.name}" to tonight.`);
   } else if (parsed.kind === 'start') {
+    askForNotifications();
     startScheduleAt(parsed.when.getTime());
     showToast(`Schedule starts at ${fmtClock(parsed.when.getTime())}.`);
   } else {
@@ -2624,6 +2657,42 @@ let scheduleSignature = null;
 let scheduleRefs = [];
 let chimedFor = null;
 
+// Which schedule notifications have gone out, kept across reloads so
+// reopening the app doesn't repeat one. Values: 'waiting' (seen before its
+// start time) or 'sent'.
+let notifyLog = {};
+try { notifyLog = JSON.parse(localStorage.getItem('hh-notify-log') || '{}') || {}; } catch (e) {}
+function markNotify(key, value) {
+  notifyLog[key] = value;
+  const keys = Object.keys(notifyLog);
+  if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(k => delete notifyLog[k]);
+  try { localStorage.setItem('hh-notify-log', JSON.stringify(notifyLog)); } catch (e) {}
+}
+
+// Timers stall while the app is in the background, so allow a little slack
+// before a notification counts as too stale to send.
+const NOTIFY_GRACE_MS = 2 * 60000;
+
+function checkScheduleNotifications(active, now) {
+  const name = active.task.name || 'your task';
+
+  // Start: only when the start time was still ahead of us at some point,
+  // so pressing Start for "now" doesn't immediately ping you.
+  const startKey = `start|${active.task.id}|${active.start}`;
+  if (now < active.start) {
+    if (!notifyLog[startKey]) markNotify(startKey, 'waiting');
+  } else if (notifyLog[startKey] === 'waiting' && now - active.start < NOTIFY_GRACE_MS) {
+    markNotify(startKey, 'sent');
+    notify('Time to start', `Start ${name} \u2014 done by ${fmtClock(active.end)}.`, 'hh-schedule');
+  }
+
+  const endKey = `end|${active.task.id}|${active.end}`;
+  if (now >= active.end && now - active.end < NOTIFY_GRACE_MS && !notifyLog[endKey]) {
+    markNotify(endKey, 'sent');
+    notify("Time's up", `You should be done with ${name}.`, 'hh-schedule');
+  }
+}
+
 function structuralSig(info) {
   return JSON.stringify([
     info.started,
@@ -2774,6 +2843,7 @@ function paintScheduleTimes(info, now) {
       chimedFor = key;
       if (settings.chime) playChime();
     }
+    if (!scheduleMeta.breakStartedAt) checkScheduleNotifications(info.active, now);
   } else {
     $('finish-label').textContent = (info.started && info.rows.length) ? 'All finished' : '';
     document.title = 'Homework Hub';
@@ -3597,7 +3667,7 @@ $('clear-tonight').onclick = () => {
 $('current-time').onclick = () => {
   $('schedule-start-time-input').value = new Date().toTimeString().slice(0, 5);
 };
-$('generate-schedule').onclick = () => { ensureAudio(); startSchedule(); };
+$('generate-schedule').onclick = () => { ensureAudio(); askForNotifications(); startSchedule(); };
 $('stop-schedule').onclick = stopSchedule;
 $('break-btn').onclick = toggleBreak;
 
