@@ -28,6 +28,8 @@ After that you get a "Time to start" notification when a later start time arrive
 - Whenever the schedule changes (start, restart, a task checked off, a break, a duration
   edit), the app sends the list of upcoming notifications to `api/push-plan`. A new list
   replaces the old one, so the times stay right.
-- `api/tick` runs every minute, sends whatever is due to every device signed in to your
-  account, and drops anything more than 10 minutes late.
+- `api/tick` is pinged every minute. It picks up anything due before the next ping and
+  sends it at its exact second to every device signed in to your account. If the schedule
+  changes while it waits, the old notification is cancelled. Anything more than 10 minutes
+  late (the cron was down) is dropped.
 - During a break nothing is scheduled. Ending the break sends the new times.

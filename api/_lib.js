@@ -3,13 +3,14 @@
 //
 // How it works: whenever the schedule changes, the app sends the server the
 // list of upcoming "Time to start" / "Time's up" notifications. A cron ping
-// hits /api/tick every minute, and tick pushes whatever is due to every
-// device you've turned notifications on for. So they arrive even when the
-// app is closed.
+// hits /api/tick every minute; tick holds anything due before the next ping
+// and pushes it at its exact second to every device you've turned
+// notifications on for. So they arrive on time even when the app is closed.
 
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import webpush from 'web-push';
+import { waitUntil } from '@vercel/functions';
 
 const FIREBASE_PROJECT = 'thelog26hw';
 const googleKeys = createRemoteJWKSet(new URL(
@@ -18,6 +19,7 @@ const googleKeys = createRemoteJWKSet(new URL(
 /** Swappable so tests can run against a local database and a fake push sender. */
 export const deps = {
   sql: null,
+  waitUntil,
   async verifyUser(token) {
     const { payload } = await jwtVerify(token, googleKeys, {
       issuer: `https://securetoken.google.com/${FIREBASE_PROJECT}`,
