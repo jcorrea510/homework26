@@ -647,6 +647,10 @@
     min-height: 48px;
   }
   #schedule-list > li.sched-active { border-radius: 18px; border-width: 1.5px !important; }
+  #schedule-list .sched-head { cursor: pointer; min-height: 32px; -webkit-user-select: none; user-select: none; }
+  #schedule-list > li.sched-row.open { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+  #schedule-list .sched-more { animation: toast-in .2s ease; }
+  #schedule-list .sched-undo { height: var(--ctl-h); display: inline-flex; align-items: center; justify-content: center; }
 
   /* Focus mode on the phone: Done on top, three equal buttons below */
   body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
@@ -1620,6 +1624,14 @@ function paintLiveSetting(msg) {
   if (msg !== undefined) $('live-msg').textContent = msg;
 }
 
+/** A short label under each step: the course, or the task itself for quick tasks. */
+function liveLabel(t) {
+  const cls = String(t.cls || '').trim();
+  if (cls && !/^(custom|other)$/i.test(cls)) return cls;
+  const name = String(t.name || 'Task').trim();
+  return name.length > 14 ? name.slice(0, 13).trimEnd() + '\u2026' : name;
+}
+
 /** The schedule's shape for the Lock Screen card (no clock ticks in it). */
 function planLive(info) {
   if (!info.started || !info.active) return null;
@@ -1627,7 +1639,7 @@ function planLive(info) {
   const a = info.active;
   return {
     steps: info.rows.map(r => ({
-      label: r.task.cls || 'Task', name: r.task.name || 'Task',
+      label: liveLabel(r.task), name: r.task.name || 'Task',
       minutes: Math.max(1, Math.round((r.end - r.start) / 60000)), color: colorFor(r.task.cls),
     })),
     current: info.rows.indexOf(a),
@@ -3367,12 +3379,20 @@ function checkScheduleNotifications(active, now) {
   }
 }
 
+// Schedule rows the user has tapped open (Done and time controls showing)
+const expandedRows = new Set();
+
 function structuralSig(info) {
   return JSON.stringify([
     info.started,
     !!userId,
-    info.rows.map(r => [r.task.id, r.state, r.task.name, r.task.cls])
+    info.rows.map(r => [r.task.id, r.state, r.task.name, r.task.cls, expandedRows.has(r.task.id)])
   ]);
+}
+
+function toggleScheduleRow(id) {
+  if (expandedRows.has(id)) expandedRows.delete(id); else expandedRows.add(id);
+  renderSchedule();
 }
 
 function buildScheduleRow(row) {
@@ -3423,19 +3443,43 @@ function buildScheduleRow(row) {
   }
 
   const isDone = row.state === 'done';
-  li.className = 'sched-row flex items-center gap-3 px-3 py-2 rounded-xl';
+  const open = expandedRows.has(t.id);
+  li.className = `sched-row px-3 py-2 rounded-xl${open ? ' open' : ''}`;
   li.style.border = '1px solid var(--line)';
-  li.style.opacity = isDone ? '.45' : '.85';
+  li.style.opacity = open ? '1' : isDone ? '.45' : '.85';
   li.innerHTML = `
-    <button class="sched-toggle shrink-0 w-5 h-5 rounded-full flex items-center justify-center"
-            title="${isDone ? 'Mark not done' : 'Mark done'}"
-            style="border:2px solid ${isDone ? 'var(--good)' : 'var(--edge)'};background:${isDone ? 'var(--good)' : 'transparent'};color:var(--on-good)">
-      ${isDone ? CHECK_SVG : ''}
-    </button>
-    <span class="flex-1 min-w-0 text-sm ${isDone ? 'line-through' : ''}">${label}</span>
-    <span class="text-xs shrink-0 countdown js-times" style="color:var(--muted)"></span>`;
-  li.querySelector('.sched-toggle').addEventListener('click', () => setTaskDone(t.id, !isDone));
-  return { li, state: row.state, times: li.querySelector('.js-times') };
+    <div class="sched-head flex items-center gap-3" role="button" tabindex="0" aria-expanded="${open}">
+      <button class="sched-toggle shrink-0 w-5 h-5 rounded-full flex items-center justify-center"
+              title="${isDone ? 'Mark not done' : 'Mark done'}"
+              style="border:2px solid ${isDone ? 'var(--good)' : 'var(--edge)'};background:${isDone ? 'var(--good)' : 'transparent'};color:var(--on-good)">
+        ${isDone ? CHECK_SVG : ''}
+      </button>
+      <span class="flex-1 min-w-0 text-sm ${isDone ? 'line-through' : ''}">${label}</span>
+      <span class="text-xs shrink-0 countdown js-times" style="color:var(--muted)"></span>
+    </div>
+    ${!open ? '' : isDone ? `
+    <div class="sched-more flex gap-2 mt-3">
+      <button class="sched-undo flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel);border:1px solid var(--line)">Mark not done</button>
+    </div>` : `
+    <div class="sched-more flex gap-2 mt-3">
+      <button class="sched-done flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--good);color:var(--on-good)">Done</button>
+      <div class="sched-stepper flex items-center rounded-lg overflow-hidden shrink-0" style="background:var(--panel);border:1px solid var(--line)">
+        <button class="sched-minus px-2.5" title="Less time">${CARET_DOWN}</button>
+        <span class="js-mins text-sm font-semibold countdown w-14 text-center"></span>
+        <button class="sched-plus px-2.5" title="More time">${CARET_UP}</button>
+      </div>
+    </div>`}`;
+  const head = li.querySelector('.sched-head');
+  head.addEventListener('click', (e) => { if (!e.target.closest('.sched-toggle')) toggleScheduleRow(t.id); });
+  head.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleScheduleRow(t.id); } });
+  li.querySelector('.sched-toggle').addEventListener('click', () => { expandedRows.delete(t.id); setTaskDone(t.id, !isDone); });
+  if (open && isDone) li.querySelector('.sched-undo').addEventListener('click', () => { expandedRows.delete(t.id); setTaskDone(t.id, false); });
+  if (open && !isDone) {
+    li.querySelector('.sched-done').addEventListener('click', () => { expandedRows.delete(t.id); setTaskDone(t.id, true); });
+    li.querySelector('.sched-plus').addEventListener('click', () => stepTask(t.id, 1));
+    li.querySelector('.sched-minus').addEventListener('click', () => stepTask(t.id, -1));
+  }
+  return { li, state: row.state, times: li.querySelector('.js-times'), mins: li.querySelector('.js-mins') };
 }
 
 /**
@@ -3478,6 +3522,7 @@ function paintScheduleTimes(info, now) {
   info.rows.forEach((row, i) => {
     const ref = scheduleRefs[i];
     if (!ref) return;
+    if (ref.mins && ref.state !== 'active') ref.mins.textContent = `${Math.max(1, Number(row.task.time) || DEFAULT_MINUTES)}m`;
     if (ref.state === 'done') {
       const planned = Math.max(1, Number(row.task.time) || DEFAULT_MINUTES);
       const actual = Math.max(0, Math.round((row.end - row.start) / 60000));

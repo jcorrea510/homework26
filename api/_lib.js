@@ -157,13 +157,28 @@ export async function pushward(key, method, path, body) {
   return { ok: r.ok, status: r.status, json };
 }
 
-/** Creates (or refreshes) the one activity this app drives. Idempotent. */
+/**
+ * Creates (or refreshes) the one activity this app drives. Idempotent.
+ * The card's big title is the activity name, and iOS can't change it while
+ * the card is up, so it stays blank (a zero-width space); the task goes in
+ * the line below it. If PushWard ever refuses a blank name, use "Tonight".
+ */
 export async function ensureActivity(key) {
-  return pushward(key, 'POST', '/activities', {
-    slug: LIVE_SLUG, name: 'Homework', priority: 5,
+  const opts = {
+    slug: LIVE_SLUG, priority: 5,
     dismissal_ttl: 900,      // the finished card stays 15 minutes, then leaves
     stale_ttl: 4 * 3600,     // forgotten schedules end themselves after 4 quiet hours
-  });
+  };
+  const r = await pushward(key, 'POST', '/activities', { ...opts, name: '\u200B' });
+  // Only a refused name (bad request / validation) falls back; other errors are reported as they are
+  if (r.status !== 400 && r.status !== 422) return r;
+  return pushward(key, 'POST', '/activities', { ...opts, name: 'Tonight' });
+}
+
+/** Where tapping the card goes: the site (iOS can only open it in Safari). */
+function siteUrl() {
+  const host = process.env.SITE_HOST || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return host ? `https://${host.replace(/^https?:\/\//, '')}/` : null;
 }
 
 const clip = (v, n) => String(v ?? '').slice(0, n);
@@ -174,6 +189,9 @@ export function liveView(d, now = Date.now()) {
   const n = d.steps.length;
   const cur = Math.min(Math.max(0, d.current | 0), n - 1);
   const active = d.steps[cur];
+  // "Math · Problem set 4.2"; quick tasks are labelled with their own name, so just the name
+  const title = active.label && !active.label.endsWith('\u2026') && active.label !== active.name
+    ? `${active.label} \u00b7 ${active.name}` : active.name;
   const pending = !d.onBreak && d.activeStart > now + 5000;
   const counting = !d.onBreak && !pending && d.activeEnd > 0;
   const sig = JSON.stringify([d.steps.map(s => [s.label, s.name, s.minutes, s.color]), cur, pending,
@@ -187,13 +205,15 @@ export function liveView(d, now = Date.now()) {
     current_step: pending ? 0 : cur + 1,
     step_labels: d.steps.map(s => clip(s.label, 32)),
     step_weights: d.steps.map(s => Math.max(1, Math.round(s.minutes) || 1)),
-    state: clip(pending ? `${active.name} · starts ${d.startLabel}` : d.onBreak ? `On break · ${active.name}` : active.name, 120),
+    state: clip(pending ? `${title} · starts ${d.startLabel}` : d.onBreak ? `On break · ${active.name}` : title, 120),
     subtitle: clip(d.onBreak ? 'Clock paused' : `Done by ${d.finishLabel}`, 120),
     progress: elapsed,
     live_progress: counting ? true : null,
     start_date: counting ? Math.floor(d.activeStart / 1000) : null,
     end_date: counting ? Math.floor(d.activeEnd / 1000) : null,
   };
+  const url = siteUrl();
+  if (url) content.tap_action = { url, foreground: true };
   return { sig, content };
 }
 
@@ -212,6 +232,8 @@ export async function syncLive(uid, now = Date.now()) {
     return { live: r.ok ? 'ended' : `error ${r.status}` };
   }
   if (view.sig === row.sent_sig) return { live: 'unchanged' };
+  // A new card for the night: refresh the activity first (its title is fixed once the card is up)
+  if (!row.sent_sig) await ensureActivity(row.key);
   let r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
   if (r.status === 404) {                       // deleted on PushWard's side: make it again
     await ensureActivity(row.key);
