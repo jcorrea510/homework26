@@ -7,7 +7,7 @@
 // at a time (a lease row in the database), so starting it again while it's
 // running does nothing.
 import { randomUUID } from 'node:crypto';
-import { deps, hostOf, route, sql } from './_lib.js';
+import { deps, hostOf, route, sql, syncLive } from './_lib.js';
 
 const HOP_MS = 45 * 1000;       // work per call, well under the 60-second limit
 const LEASE_SECONDS = 75;       // if a copy dies, another can take over after this
@@ -19,8 +19,9 @@ const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 async function sendOne(id) {
   // Deleting by id at send time: if the schedule changed in the meantime the
   // row was replaced, so nothing goes out, and nothing can go out twice.
-  const [row] = await sql`DELETE FROM hh_push_queue WHERE id = ${id} RETURNING uid, title, body`;
+  const [row] = await sql`DELETE FROM hh_push_queue WHERE id = ${id} RETURNING uid, title, body, kind`;
   if (!row) return;
+  if (row.kind === 'live') { await syncLive(row.uid); return; }
   const subs = await sql`SELECT endpoint, p256dh, auth FROM hh_push_subs WHERE uid = ${row.uid}`;
   const payload = JSON.stringify({ title: row.title, body: row.body, tag: 'hh-schedule' });
   for (const sub of subs) {

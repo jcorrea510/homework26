@@ -72,6 +72,13 @@ export async function sql(strings, ...values) {
     await run`CREATE TABLE IF NOT EXISTS hh_settings (key text PRIMARY KEY, value text NOT NULL)`;
     await run`CREATE TABLE IF NOT EXISTS hh_runner (
       id int PRIMARY KEY, holder text NOT NULL, lease_until timestamptz NOT NULL)`;
+    // 'push' rows are notifications; 'live' rows wake the Live Activity at a set time
+    await run`ALTER TABLE hh_push_queue ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'push'`;
+    // One row per account that connected PushWard: its key, the schedule the app
+    // last described, and the signature of what the Lock Screen card shows now
+    await run`CREATE TABLE IF NOT EXISTS hh_live (
+      uid text PRIMARY KEY, key text NOT NULL, desired jsonb, sent_sig text,
+      updated_at timestamptz NOT NULL DEFAULT now())`;
   })().catch(e => { tablesReady = null; throw e; });
   await tablesReady;
   return run(strings, ...values);
@@ -121,5 +128,114 @@ export function route(methods, handler) {
       if (!(e instanceof HttpError)) console.error(e);
       res.status(e.status || 500).json({ error: e instanceof HttpError ? e.message : 'Server error' });
     }
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Live Activity through PushWard (pushward.app)
+ *
+ * The app describes tonight's schedule; we turn it into PushWard's
+ * "steps" card (one step per task, the current one counting down on the
+ * phone by itself) and only call PushWard when what the card shows
+ * actually changes, since the free plan allows 250 updates a month.
+ * ------------------------------------------------------------------ */
+
+export const LIVE_SLUG = 'homework-hub';
+const PUSHWARD = 'https://api.pushward.app';
+
+export async function pushward(key, method, path, body) {
+  const r = await fetch(PUSHWARD + path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': method === 'PATCH' ? 'application/merge-patch+json' : 'application/json',
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let json = null;
+  try { json = await r.json(); } catch { /* 204 or non-JSON */ }
+  return { ok: r.ok, status: r.status, json };
+}
+
+/** Creates (or refreshes) the one activity this app drives. Idempotent. */
+export async function ensureActivity(key) {
+  return pushward(key, 'POST', '/activities', {
+    slug: LIVE_SLUG, name: 'Homework', priority: 5,
+    dismissal_ttl: 900,      // the finished card stays 15 minutes, then leaves
+    stale_ttl: 4 * 3600,     // forgotten schedules end themselves after 4 quiet hours
+  });
+}
+
+const clip = (v, n) => String(v ?? '').slice(0, n);
+
+/** What the card should show right now, or null when it should be gone. */
+export function liveView(d, now = Date.now()) {
+  if (!d || !Array.isArray(d.steps) || !d.steps.length) return null;
+  const n = d.steps.length;
+  const cur = Math.min(Math.max(0, d.current | 0), n - 1);
+  const active = d.steps[cur];
+  const pending = !d.onBreak && d.activeStart > now + 5000;
+  const counting = !d.onBreak && !pending && d.activeEnd > 0;
+  const sig = JSON.stringify([d.steps.map(s => [s.label, s.name, s.minutes, s.color]), cur, pending,
+    counting ? [d.activeStart, d.activeEnd] : null, d.onBreak, d.finishLabel, d.startLabel]);
+  const elapsed = counting ? Math.min(1, Math.max(0, (now - d.activeStart) / Math.max(1, d.activeEnd - d.activeStart))) : 0;
+  const content = {
+    template: 'steps',
+    icon: 'book.closed',
+    accent_color: /^#[0-9a-f]{6}$/i.test(active.color || '') ? active.color : 'blue',
+    total_steps: n,
+    current_step: pending ? 0 : cur + 1,
+    step_labels: d.steps.map(s => clip(s.label, 32)),
+    step_weights: d.steps.map(s => Math.max(1, Math.round(s.minutes) || 1)),
+    state: clip(pending ? `${active.name} · starts ${d.startLabel}` : d.onBreak ? `On break · ${active.name}` : active.name, 120),
+    subtitle: clip(d.onBreak ? 'Clock paused' : `Done by ${d.finishLabel}`, 120),
+    progress: elapsed,
+    live_progress: counting ? true : null,
+    start_date: counting ? Math.floor(d.activeStart / 1000) : null,
+    end_date: counting ? Math.floor(d.activeEnd / 1000) : null,
+  };
+  return { sig, content };
+}
+
+/** Brings the Lock Screen card in line with the stored schedule. */
+export async function syncLive(uid, now = Date.now()) {
+  const [row] = await sql`SELECT key, desired, sent_sig FROM hh_live WHERE uid = ${uid}`;
+  if (!row) return { live: 'off' };
+  const view = liveView(row.desired, now);
+  if (!view) {
+    if (!row.sent_sig) return { live: 'idle' };
+    const r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, {
+      state: 'ended',
+      content: { state: 'All done', subtitle: 'Nice work', live_progress: null, start_date: null, end_date: null },
+    });
+    if (r.ok || r.status === 404) await sql`UPDATE hh_live SET sent_sig = NULL, updated_at = now() WHERE uid = ${uid}`;
+    return { live: r.ok ? 'ended' : `error ${r.status}` };
+  }
+  if (view.sig === row.sent_sig) return { live: 'unchanged' };
+  let r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
+  if (r.status === 404) {                       // deleted on PushWard's side: make it again
+    await ensureActivity(row.key);
+    r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
+  }
+  if (r.ok) await sql`UPDATE hh_live SET sent_sig = ${view.sig}, updated_at = now() WHERE uid = ${uid}`;
+  else console.error('PushWard update failed', r.status, r.json);
+  return { live: r.ok ? 'updated' : r.status === 429 ? 'monthly limit reached' : `error ${r.status}` };
+}
+
+/** Checks the shape of the schedule the app sends, so nothing odd reaches PushWard. */
+export function cleanLive(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) return null;
+  const steps = raw.steps.slice(0, 20).map(s => ({
+    label: clip(s?.label, 32), name: clip(s?.name, 100),
+    minutes: Math.min(600, Math.max(1, Number(s?.minutes) || 1)),
+    color: /^#[0-9a-f]{6}$/i.test(s?.color || '') ? s.color : '',
+  }));
+  if (!steps.length) return null;
+  const num = v => (Number.isFinite(v) ? v : 0);
+  return {
+    steps, current: Math.min(steps.length - 1, Math.max(0, raw.current | 0)),
+    activeStart: num(raw.activeStart), activeEnd: num(raw.activeEnd),
+    startLabel: clip(raw.startLabel, 20), finishLabel: clip(raw.finishLabel, 20),
+    onBreak: !!raw.onBreak,
   };
 }

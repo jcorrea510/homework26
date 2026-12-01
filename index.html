@@ -1009,11 +1009,41 @@
           <span class="switch" id="sw-autoadd"></span>
         </button>
 
+        <div id="live-setting" class="pt-1">
+          <div class="flex items-center justify-between gap-3">
+            <span>
+              <span class="text-sm font-semibold block">Live Activity</span>
+              <span class="text-xs block mt-0.5" style="color:var(--muted)">Your current task and its countdown on the Lock Screen and in the Dynamic Island, through the free PushWard app.</span>
+            </span>
+            <span id="live-status" class="text-xs font-semibold shrink-0" style="color:var(--muted)"></span>
+          </div>
+          <div id="live-connect" class="mt-2">
+            <div class="flex gap-2">
+              <input id="live-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your PushWard key" class="field flex-1 min-w-0 px-3 text-sm" style="height:var(--ctl-h)">
+              <button id="live-save" class="px-4 rounded-lg text-sm font-semibold shrink-0" style="background:var(--accent);height:var(--ctl-h)">Connect</button>
+            </div>
+            <details class="mt-2 text-xs" style="color:var(--muted)">
+              <summary class="cursor-pointer font-semibold" style="color:var(--accent)">How to get a key (2 minutes)</summary>
+              <ol class="list-decimal ml-5 mt-2 space-y-1">
+                <li>Install <b>PushWard</b> from the App Store, open it and sign in. Allow notifications and Live Activities.</li>
+                <li>In PushWard's <b>Settings</b>, tap <b>Reveal</b> on your integration key (it starts with <span class="mono">hlk_</span>) and copy it.</li>
+                <li>Paste it above, press <b>Connect</b>, then <b>Test</b>.</li>
+              </ol>
+              <p class="mt-2">The free plan covers about 250 card updates a month. The app only updates the card when something changes: starting, finishing a task, breaks, and the end of the night.</p>
+            </details>
+          </div>
+          <div id="live-connected" class="hidden mt-2 flex gap-2">
+            <button id="live-test" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h)">Test</button>
+            <button id="live-off" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h);color:var(--danger)">Disconnect</button>
+          </div>
+          <p id="live-msg" class="text-xs mt-2" style="color:var(--muted)"></p>
+        </div>
+
         <div id="locktimer-setting">
           <button id="set-locktimer" class="w-full flex items-center justify-between gap-3 text-left">
             <span>
-              <span class="text-sm font-semibold block">Lock Screen timer</span>
-              <span class="text-xs" style="color:var(--muted)">Starts the iPhone Clock timer for your task, so the countdown shows on the Lock Screen and in the Dynamic Island.</span>
+              <span class="text-sm font-semibold block">Clock timer instead</span>
+              <span class="text-xs" style="color:var(--muted)">No account needed: starts the iPhone Clock timer through Shortcuts. It shows only the time, not the task.</span>
             </span>
             <span class="switch" id="sw-locktimer"></span>
           </button>
@@ -1556,6 +1586,59 @@ async function enablePush() {
   }
 }
 
+/* Live Activity through PushWard: the server holds the key; the app only
+   says whether it's connected and describes the schedule. */
+let liveConnected = false;
+
+async function liveApi(method, body) {
+  const token = await auth.currentUser.getIdToken();
+  const r = await fetch(`${PUSH_API}/live-key`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Server said ${r.status}`);
+  return j;
+}
+
+async function refreshLiveStatus() {
+  try {
+    if (!userId || !auth?.currentUser) return;
+    liveConnected = !!(await liveApi('GET')).connected;
+    if (liveConnected) pushPlanSig = null;   // send the current schedule
+  } catch (e) { liveConnected = false; }
+  paintLiveSetting();
+}
+
+function paintLiveSetting(msg) {
+  if (!$('live-setting')) return;
+  $('live-status').textContent = liveConnected ? 'Connected' : '';
+  $('live-status').style.color = liveConnected ? 'var(--good)' : 'var(--muted)';
+  $('live-connect').classList.toggle('hidden', liveConnected);
+  $('live-connected').classList.toggle('hidden', !liveConnected);
+  if (msg !== undefined) $('live-msg').textContent = msg;
+}
+
+/** The schedule's shape for the Lock Screen card (no clock ticks in it). */
+function planLive(info) {
+  if (!info.started || !info.active) return null;
+  const onBreak = !!scheduleMeta.breakStartedAt;
+  const a = info.active;
+  return {
+    steps: info.rows.map(r => ({
+      label: r.task.cls || 'Task', name: r.task.name || 'Task',
+      minutes: Math.max(1, Math.round((r.end - r.start) / 60000)), color: colorFor(r.task.cls),
+    })),
+    current: info.rows.indexOf(a),
+    activeStart: onBreak ? 0 : a.start,
+    activeEnd: onBreak ? 0 : a.end,
+    startLabel: onBreak ? '' : fmtClock(a.start),
+    finishLabel: onBreak ? '' : fmtClock(info.finishAt),
+    onBreak,
+  };
+}
+
 /** Ask from a tap (iOS only shows the prompt when it comes from one). */
 function askForNotifications() {
   try {
@@ -1596,14 +1679,15 @@ function planPushItems(info, now) {
 
 /** Called every render; only talks to the server when the plan actually changed. */
 function syncPushPlan(info, now) {
-  if (!pushReady || !userId || now < pushRetryAt) return;
-  const items = planPushItems(info, now);
-  const sig = JSON.stringify(items);
+  if (!(pushReady || liveConnected) || !userId || now < pushRetryAt) return;
+  const body = { items: planPushItems(info, now) };
+  if (liveConnected) body.live = planLive(info);
+  const sig = JSON.stringify(body);
   if (sig === pushPlanSig) return;
   pushPlanSig = sig;
   clearTimeout(pushPlanTimer);
   pushPlanTimer = setTimeout(() => {
-    pushApi('push-plan', { items }).catch(e => {
+    pushApi('push-plan', body).catch(e => {
       console.warn("Couldn't update scheduled notifications:", e);
       pushPlanSig = null;
       pushRetryAt = Date.now() + 30000;
@@ -2559,6 +2643,7 @@ function renderUpcoming() {
  * ------------------------------------------------------------------ */
 
 function renderSettingsPanel() {
+  paintLiveSetting();
   const grid = $('theme-grid');
   grid.innerHTML = '';
   THEMES.forEach(theme => {
@@ -4189,9 +4274,11 @@ if (auth) {
         'Sign out', () => signOut(auth));
       attachListeners();
       restorePush();
+      refreshLiveStatus();
     } else {
       userId = null;
       pushReady = false;
+      liveConnected = false;
       authButton.textContent = 'Log in';
       authButton.classList.remove('avatar');
       authButton.title = '';
@@ -4417,6 +4504,28 @@ $('set-chime').onclick = () => { toggleSetting('chime'); if (settings.chime) pla
 $('set-autoadd').onclick = () => toggleSetting('autoAdd');
 $('set-durations').onclick = () => toggleSetting('showDurations');
 $('set-locktimer').onclick = () => toggleSetting('lockTimer');
+$('live-save').onclick = async () => {
+  const key = $('live-key').value.trim();
+  if (!key) { paintLiveSetting('Paste your PushWard key first.'); return; }
+  if (!requireLogin('connect PushWard')) return;
+  paintLiveSetting('Checking the key with PushWard…');
+  try {
+    await liveApi('POST', { key });
+    $('live-key').value = '';
+    liveConnected = true; pushPlanSig = null;
+    paintLiveSetting('Connected. Press Test to see a card on your iPhone.');
+  } catch (e) { paintLiveSetting(e.message); }
+};
+$('live-key').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('live-save').click(); });
+$('live-test').onclick = async () => {
+  paintLiveSetting('Sending a test card…');
+  try { await liveApi('POST', { test: true }); paintLiveSetting('Sent. Check your Lock Screen; it ends itself in about a minute.'); }
+  catch (e) { paintLiveSetting(e.message); }
+};
+$('live-off').onclick = () => confirmAction('Disconnect PushWard? The Lock Screen card will stop.', 'Disconnect', async () => {
+  try { await liveApi('POST', { key: '' }); liveConnected = false; paintLiveSetting('Disconnected.'); }
+  catch (e) { paintLiveSetting(e.message); }
+});
 $('locktimer-test').onclick = () => startLockTimer(60, true);
 // Only iPhones and iPads have the Clock timer Live Activity
 if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)) {
