@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Homework Hub</title>
 <meta name="theme-color" content="#5b8def" id="meta-theme-color">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -300,6 +300,234 @@
   body.compact #history-drawer { width: 100%; max-width: 100%; }
   body.compact #history-tab { top: auto; bottom: 5rem; }
 
+
+  /* ================================================================== *
+   * Apple polish: Liquid Glass and iPhone / iPad fit
+   *
+   * Following Apple's guidance: glass is only for the controls and
+   * navigation that float above the page (Menu button, sidebar, popups,
+   * toasts, music player). The content cards stay solid in your theme
+   * colours. Buttons are capsules, nested corners stay concentric, touch
+   * targets are at least 44pt, everything respects the notch and home
+   * indicator, and Reduce Transparency gets solid surfaces.
+   * ================================================================== */
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    --glass-tint: color-mix(in srgb, var(--panel) 62%, transparent);
+    --glass-tint-strong: color-mix(in srgb, var(--panel) 82%, transparent);
+    --glass-edge: rgba(255,255,255,.13);
+    --glass-hi: rgba(255,255,255,.20);
+    --glass-shadow: 0 14px 44px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.22);
+    --glass-blur: blur(24px) saturate(185%);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+    min-height: 100vh; min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body.theme-daylight, body.theme-paper {
+    --glass-tint: color-mix(in srgb, var(--panel) 66%, transparent);
+    --glass-tint-strong: color-mix(in srgb, var(--panel) 86%, transparent);
+    --glass-edge: rgba(255,255,255,.75);
+    --glass-hi: rgba(255,255,255,.95);
+    --glass-shadow: 0 14px 40px rgba(25,35,60,.16), 0 2px 6px rgba(25,35,60,.08);
+  }
+  @supports not (background: color-mix(in srgb, red 50%, transparent)) {
+    body { --glass-tint: var(--panel); --glass-tint-strong: var(--panel); }
+  }
+
+  /* A soft glow in your accent colour behind everything, so the glass
+     has something to bend. Fixed, so it doesn't scroll away. */
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(70vmax 45vmax at 0% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%),
+      radial-gradient(60vmax 40vmax at 105% 105%, color-mix(in srgb, var(--good) 9%, transparent), transparent 65%);
+  }
+
+  /* Scroll edge: content fades under the status bar instead of
+     clashing with the clock and battery. Zero height without a notch. */
+  body::after {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t);
+    z-index: 900; pointer-events: none;
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  }
+
+  /* Page padding clears the notch, rounded corners and home indicator,
+     and leaves room for the floating Menu button at the bottom. */
+  body > .max-w-6xl {
+    padding-top: max(2rem, calc(var(--safe-t) + 1.25rem));
+    padding-left: max(1rem, calc(var(--safe-l) + .75rem));
+    padding-right: max(1rem, calc(var(--safe-r) + .75rem));
+    padding-bottom: calc(6rem + var(--safe-b));
+  }
+  @media (min-width: 640px) {
+    body > .max-w-6xl {
+      padding-left: max(1.5rem, calc(var(--safe-l) + 1rem));
+      padding-right: max(1.5rem, calc(var(--safe-r) + 1rem));
+    }
+  }
+
+  /* The glass material */
+  #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn {
+    background: var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+  }
+  /* Text-heavy glass gets a thicker tint, so small text stays readable */
+  .modal-content, #history-drawer { background: var(--glass-tint-strong); }
+
+  /* Content cards: solid, a little rounder, with a hairline highlight */
+  .panel { border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+  body.compact .panel { border-radius: 22px; }
+
+  /* Capsule buttons (not the stacked day tabs on the phone planner) */
+  body button.rounded-xl:not(.leading-tight), body button.rounded-lg:not(.leading-tight),
+  .amb-btn, .seg, .drawer-tab { border-radius: 999px; }
+  .mini-ctl, .round-btn { border-radius: 50%; }
+  body button { touch-action: manipulation; }
+  button[style*="background:var(--accent)"]:not(.rounded-full) {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  button[style*="background:var(--good)"]:not(.rounded-full) {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--good) 28%, transparent);
+  }
+  .field { border-radius: 12px; }
+  /* Each theme's own text colour on its accent and green buttons */
+  button[style*="background:var(--accent)"]:not(.rounded-full) { color: var(--on-accent); }
+  button[style*="background:var(--good)"]:not(.rounded-full) { color: var(--on-good); }
+  .bar { background: color-mix(in srgb, var(--text) 14%, transparent); }
+
+  /* Segmented controls: a capsule track with a raised selection */
+  .drawer-tab.active, .seg.active {
+    background: var(--panel); color: var(--text);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 2px 8px rgba(0,0,0,.22);
+  }
+  #history-drawer .grid.grid-cols-3.rounded-xl { border-radius: 22px; }
+  .seg { padding: .5rem 0; }
+
+  /* iOS-sized switches */
+  .switch { width: 46px; height: 28px; }
+  .switch::after { top: 2px; left: 2px; width: 24px; height: 24px; box-shadow: 0 2px 5px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.4,.6,1); }
+  .switch.on::after { transform: translateX(18px); }
+
+  /* Floating Menu button */
+  #history-tab {
+    writing-mode: horizontal-tb; top: auto; transform: none;
+    right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b));
+    height: 48px; padding: 0 1.15rem; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: .5rem;
+    font-size: .9rem; font-weight: 600; letter-spacing: 0; color: var(--text);
+  }
+  body.compact #history-tab { top: auto; bottom: calc(1rem + var(--safe-b)); }
+  body.has-mini.compact #history-tab { bottom: calc(6.25rem + var(--safe-b)); }
+
+  /* Sidebar floats inset from the edges on iPad and laptop */
+  #history-drawer {
+    top: 12px; right: calc(12px + var(--safe-r)); bottom: 12px; height: auto;
+    border-radius: 28px; transform: translateX(calc(100% + 24px));
+  }
+  #history-drawer.open { transform: none; }
+  body.pinned { padding-right: calc(var(--drawer-w) + 12px); }
+  body.pinned #history-drawer { box-shadow: inset 0 1px 0 var(--glass-hi); }
+  body.pinned #focus-overlay { right: calc(var(--drawer-w) + 12px); }
+  #history-scrim { background: rgba(4,6,12,.35); }
+  /* Full-screen sheet on the phone */
+  body.compact #history-drawer {
+    top: 0; right: 0; bottom: 0; width: 100%; max-width: 100%;
+    border-radius: 0; border: none; transform: translateX(100%);
+    padding-top: var(--safe-t); padding-bottom: var(--safe-b);
+    padding-left: var(--safe-l); padding-right: var(--safe-r);
+  }
+  body.compact #history-drawer.open { transform: none; }
+  #history-drawer > .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .round-btn {
+    width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--text); box-shadow: inset 0 1px 0 var(--glass-hi);
+  }
+
+  /* Toasts: above the Menu button on wide screens, a banner up top on the phone */
+  #toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(4.75rem + var(--safe-b)); align-items: flex-end; }
+  body.has-mini #toast-wrap { bottom: calc(4.75rem + var(--safe-b)); }
+  .toast { border-radius: 18px; padding: .75rem 1rem; }
+  body.compact #toast-wrap {
+    top: calc(var(--safe-t) + .5rem); bottom: auto; left: .75rem; right: .75rem; align-items: stretch;
+  }
+  body.compact .toast { animation-name: toast-down; }
+  @keyframes toast-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+  /* Popups */
+  .modal-overlay {
+    background: rgba(4,6,12,.42);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    padding: calc(1rem + var(--safe-t)) calc(1rem + var(--safe-r)) calc(1rem + var(--safe-b)) calc(1rem + var(--safe-l));
+  }
+  .modal-content { border-radius: 28px; max-height: 100%; overflow-y: auto; }
+
+  /* Music player */
+  #mini-player { border-radius: 22px; left: calc(1rem + var(--safe-l)); bottom: calc(1rem + var(--safe-b)); }
+  body.compact #mini-player { left: calc(.75rem + var(--safe-l)); right: calc(.75rem + var(--safe-r)); bottom: calc(.75rem + var(--safe-b)); }
+  .mini-ctl { width: 36px; height: 36px; background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
+
+  /* Focus mode clears the notch and home indicator too */
+  #focus-overlay {
+    padding: calc(2rem + var(--safe-t)) calc(1.25rem + var(--safe-r)) calc(2rem + var(--safe-b)) calc(1.25rem + var(--safe-l));
+    overflow-y: auto;
+  }
+  #focus-overlay::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(60vmax 40vmax at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  }
+
+  /* Touch screens: 44pt targets, and 16px inputs so iOS doesn't zoom in */
+  @media (pointer: coarse) {
+    #auth-button, #add-custom, #current-time, #stop-schedule, #generate-schedule,
+    #toggle-durations, #edit-courses, #this-week, #break-btn, #cmd-run, #music-save,
+    #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel, #auth-submit-btn,
+    #focus-done, #focus-minus, #focus-plus, #focus-break, .drawer-tab, .seg, .amb-btn { min-height: 44px; }
+    #prev-week, #next-week { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    #deflen-down, #deflen-up { width: 40px; height: 40px; }
+    .round-btn { width: 40px; height: 40px; }
+    #focus-exit { padding: .75rem 1.25rem; }
+    input, select, textarea { font-size: 16px !important; }
+    ::-webkit-scrollbar { display: none; }
+  }
+
+
+  /* Phone planner toolbar: two tidy rows instead of a stray arrow */
+  body.compact #week-toolbar { display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; }
+  body.compact #toggle-durations, body.compact #edit-courses { grid-column: span 3; }
+  body.compact #this-week { grid-column: span 4; }
+  body.compact #prev-week, body.compact #next-week { justify-content: center; display: inline-flex; align-items: center; }
+
+  /* Tonight rows: capsule time stepper; on the phone drop "min" so names fit */
+  .stepper { border-radius: 999px; padding: 0 .15rem; }
+  body.compact .tonight-row { gap: .6rem; }
+  body.compact .min-label { display: none; }
+  @media (pointer: coarse) {
+    .done-btn, .remove-btn, .t-minus, .t-plus { position: relative; }
+    .done-btn::after, .remove-btn::after { content: ''; position: absolute; inset: -12px; }
+    .t-minus, .t-plus { padding: .45rem .4rem; }
+  }
+
+  /* Accessibility settings */
+  @media (prefers-reduced-transparency: reduce) {
+    #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, .modal-overlay, body::after {
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    }
+    #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn { background: var(--panel) !important; }
+    body::after { background: var(--bg); }
+    body::before, #focus-overlay::before { display: none; }
+  }
+  @media (prefers-contrast: more) {
+    body { --glass-edge: color-mix(in srgb, var(--text) 45%, transparent); --glass-tint: var(--panel); --glass-tint-strong: var(--panel); }
+    .panel, .field { border-color: color-mix(in srgb, var(--text) 35%, transparent); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
@@ -338,7 +566,7 @@
       </p>
 
       <div class="flex gap-2">
-        <input id="custom-task-input" type="text" placeholder="Quick task…" class="field flex-1 px-3 py-2 text-sm"/>
+        <input id="custom-task-input" type="text" placeholder="Quick task…" class="field flex-1 min-w-0 px-3 py-2 text-sm"/>
         <button id="add-custom" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Add</button>
       </div>
 
@@ -380,11 +608,11 @@
 
   <!-- Week planner -->
   <section>
-    <div class="flex items-center justify-between gap-3 mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <h2 class="text-xl font-bold">Week planner</h2>
-      <div class="flex items-center gap-2">
+      <div id="week-toolbar" class="flex flex-wrap items-center gap-2">
         <button id="toggle-durations" class="px-3 py-2 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Show times</button>
-        <button id="edit-courses" class="px-3 py-2 rounded-lg text-xs font-medium mr-1" style="background:var(--panel-2);border:1px solid var(--line)">Edit courses</button>
+        <button id="edit-courses" class="px-3 py-2 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Edit courses</button>
         <button id="prev-week" aria-label="Previous week" class="px-3 py-2 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
@@ -431,12 +659,12 @@
 <div id="toast-wrap"></div>
 
 <!-- Sidebar -->
-<button id="history-tab">Menu</button>
+<button id="history-tab" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Menu</span></button>
 <div id="history-scrim" class="hidden"></div>
 <aside id="history-drawer" aria-label="Menu">
   <div class="flex items-center justify-between px-5 pt-5 pb-3">
     <h2 id="drawer-title" class="text-lg font-bold">History</h2>
-    <button id="history-close" class="text-2xl leading-none px-1" style="color:var(--muted)">&times;</button>
+    <button id="history-close" aria-label="Close menu" class="round-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="grid grid-cols-3 gap-1 mx-5 mb-4 p-1 rounded-xl" style="background:var(--panel-2)">
     <button class="drawer-tab" data-tab="add">Add</button>
@@ -2659,7 +2887,7 @@ function tonightRow(t) {
   const took = t.done ? actualMinutes(t.id) : null;
   const li = document.createElement('li');
   li.dataset.id = t.id;
-  li.className = 'flex items-center gap-3 px-3 py-2 rounded-xl';
+  li.className = 'tonight-row flex items-center gap-3 px-3 py-2 rounded-xl';
   li.style.background = 'var(--panel-2)';
   li.style.border = '1px solid var(--line)';
   if (t.done) li.style.opacity = '.5';
@@ -2676,14 +2904,14 @@ function tonightRow(t) {
     </span>
     ${took != null
       ? `<span class="text-xs shrink-0 countdown" style="color:${took > planned ? 'var(--warn)' : 'var(--muted)'}">${planned}&rarr;${took} min</span>`
-      : `<span class="flex items-center shrink-0 rounded-md" style="border:1px solid var(--line)">
+      : `<span class="stepper flex items-center shrink-0 rounded-md" style="border:1px solid var(--line)">
            <button class="t-minus px-1 py-1" title="Less time">${CARET_DOWN}</button>
            <input type="number" inputmode="numeric" value="${planned}"
                   aria-label="Minutes for ${escapeHtml(t.name)}"
                   class="no-spin w-8 text-xs text-center countdown">
            <button class="t-plus px-1 py-1" title="More time">${CARET_UP}</button>
          </span>
-         <span class="text-xs shrink-0" style="color:var(--muted)">min</span>`}
+         <span class="min-label text-xs shrink-0" style="color:var(--muted)">min</span>`}
     <button class="remove-btn shrink-0 text-lg leading-none px-1" title="Remove from tonight" style="color:var(--muted)">&times;</button>
   `;
 
