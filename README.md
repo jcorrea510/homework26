@@ -1,35 +1,24 @@
 # Homework Hub
 
 `index.html` is the whole app. The `api/` folder adds schedule notifications
-that arrive even when the app is closed (the same setup as Scout: Vercel
-functions + web push + a once-a-minute cron ping).
+that arrive even when the app is closed.
 
-## Turning on notifications (one-time setup)
+## Setup (one time)
 
-1. **Deploy on Vercel.** Import this repo at vercel.com/new. No build settings needed.
-2. **Add a database.** In the Vercel project: Storage → Create → Neon (Postgres) → connect it.
-   That sets `DATABASE_URL` for you. The tables create themselves.
-3. **Add environment variables** (Settings → Environment Variables):
-   - `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: run `npx web-push generate-vapid-keys` once and paste both.
-   - `VAPID_SUBJECT`: `mailto:` plus your email.
-   - `TICK_SECRET`: any long random string.
+1. **Vercel:** vercel.com/new → import `homework26` → Deploy. No settings to change.
+2. **Database:** in the Vercel project → **Storage** → **Create Database** → **Neon** →
+   connect it to the project. Then **Deployments** → ⋯ on the newest one → **Redeploy**.
+3. **Phone/iPad:** open the Vercel link in Safari → Share → **Add to Home Screen** → open it
+   from the icon → sign in → **Start schedule** → **Allow** notifications.
 
-   Then redeploy so the functions pick them up.
-4. **Add a cron job** at cron-job.org: every minute, URL `https://<your-vercel-url>/api/tick`,
-   with header `Authorization: Bearer <TICK_SECRET>`.
-5. **On your iPhone/iPad:** open the Vercel URL in Safari → Share → Add to Home Screen,
-   open it from the icon, sign in, and press **Start schedule**. Allow notifications.
-
-After that you get a "Time to start" notification when a later start time arrives, and a
-"Time's up" notification at the end of every task, whether the app is open or not.
+No keys, secrets or cron jobs: the push keys are made on first use and stored in the database.
 
 ## How it works
 
 - Whenever the schedule changes (start, restart, a task checked off, a break, a duration
-  edit), the app sends the list of upcoming notifications to `api/push-plan`. A new list
-  replaces the old one, so the times stay right.
-- `api/tick` is pinged every minute. It picks up anything due before the next ping and
-  sends it at its exact second to every device signed in to your account. If the schedule
-  changes while it waits, the old notification is cancelled. Anything more than 10 minutes
-  late (the cron was down) is dropped.
+  edit), and each time the app opens, it sends the list of upcoming "Time to start" /
+  "Time's up" notifications to `api/push-plan`. A new list replaces the old one.
+- That wakes `api/tick`, which sends each notification at its exact second to every device
+  signed in to your account. It hands off to a fresh copy of itself every 45 seconds
+  (Vercel functions have a time limit) and stops when nothing is left.
 - During a break nothing is scheduled. Ending the break sends the new times.

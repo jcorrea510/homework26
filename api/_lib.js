@@ -2,10 +2,12 @@
 // with "_" when it maps /api routes).
 //
 // How it works: whenever the schedule changes, the app sends the server the
-// list of upcoming "Time to start" / "Time's up" notifications. A cron ping
-// hits /api/tick every minute; tick holds anything due before the next ping
-// and pushes it at its exact second to every device you've turned
-// notifications on for. So they arrive on time even when the app is closed.
+// list of upcoming "Time to start" / "Time's up" notifications, and that
+// wakes up /api/tick. Tick sends each one at its exact second, handing off to
+// a fresh copy of itself every 45 seconds, and stops once nothing is left. So
+// notifications arrive on time with the app closed, and nothing has to ping
+// the server. The only setup is a database (Vercel → Storage → Neon); the
+// push keys are made on first use and kept in it.
 
 import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -16,7 +18,7 @@ const FIREBASE_PROJECT = 'thelog26hw';
 const googleKeys = createRemoteJWKSet(new URL(
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 
-/** Swappable so tests can run against a local database and a fake push sender. */
+/** Swappable so tests can run against a local database and fake the network. */
 export const deps = {
   sql: null,
   waitUntil,
@@ -28,8 +30,8 @@ export const deps = {
     return payload.sub;
   },
   async send(sub, payload) {
-    const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
-    webpush.setVapidDetails(VAPID_SUBJECT || 'mailto:homework@example.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    const keys = await vapidKeys();
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:homework-hub@example.com', keys.publicKey, keys.privateKey);
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -39,12 +41,18 @@ export const deps = {
       return e.statusCode === 404 || e.statusCode === 410 ? 'gone' : 'error';
     }
   },
+  /** Start /api/tick on this same site. It answers right away and works in the background. */
+  async kick(host) {
+    if (!host) return;
+    try { await fetch(`https://${host}/api/tick`, { method: 'POST' }); }
+    catch (e) { console.error('Could not start the notification runner:', e); }
+  },
 };
 
 function db() {
   if (!deps.sql) {
     const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-    if (!url) throw new HttpError(503, 'Set DATABASE_URL (add a Neon Postgres database in Vercel → Storage).');
+    if (!url) throw new HttpError(503, 'No database yet: in Vercel, open Storage, add Neon, connect it, then redeploy.');
     deps.sql = neon(url);
   }
   return deps.sql;
@@ -61,9 +69,31 @@ export async function sql(strings, ...values) {
       id bigserial PRIMARY KEY, uid text NOT NULL, at timestamptz NOT NULL,
       title text NOT NULL, body text NOT NULL)`;
     await run`CREATE INDEX IF NOT EXISTS hh_push_queue_at ON hh_push_queue (at)`;
+    await run`CREATE TABLE IF NOT EXISTS hh_settings (key text PRIMARY KEY, value text NOT NULL)`;
+    await run`CREATE TABLE IF NOT EXISTS hh_runner (
+      id int PRIMARY KEY, holder text NOT NULL, lease_until timestamptz NOT NULL)`;
   })().catch(e => { tablesReady = null; throw e; });
   await tablesReady;
   return run(strings, ...values);
+}
+
+let cachedKeys = null;
+/** The push keys: from env vars if set, otherwise made once and stored in the database. */
+export async function vapidKeys() {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  }
+  if (cachedKeys) return cachedKeys;
+  const fresh = webpush.generateVAPIDKeys();
+  // If two requests race, the first insert wins and both read it back.
+  await sql`INSERT INTO hh_settings (key, value) VALUES ('vapid', ${JSON.stringify(fresh)}) ON CONFLICT (key) DO NOTHING`;
+  const [row] = await sql`SELECT value FROM hh_settings WHERE key = 'vapid'`;
+  cachedKeys = JSON.parse(row.value);
+  return cachedKeys;
+}
+
+export function hostOf(req) {
+  return req.headers['x-forwarded-host'] || req.headers.host || process.env.VERCEL_PROJECT_PRODUCTION_URL;
 }
 
 export class HttpError extends Error {

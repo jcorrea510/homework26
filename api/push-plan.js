@@ -1,7 +1,8 @@
 // POST /api/push-plan { items: [{ at, title, body }] }
-// Replaces the account's upcoming notifications with this list. The app
-// sends it every time the schedule changes; an empty list cancels them all.
-import { HttpError, requireUser, route, sql } from './_lib.js';
+// Replaces the account's upcoming notifications with this list and wakes the
+// runner that sends them. The app sends it every time the schedule changes
+// and each time it opens; an empty list cancels them all.
+import { deps, hostOf, HttpError, requireUser, route, sql } from './_lib.js';
 
 const MAX_ITEMS = 40, MAX_AHEAD_MS = 18 * 3600 * 1000;
 
@@ -20,5 +21,6 @@ export default route(['POST'], async (req) => {
       SELECT ${uid}, x.at, x.title, x.body
       FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS x(at timestamptz, title text, body text)`;
   }
+  if (items.length) await deps.kick(hostOf(req));   // wake the runner (api/tick.js)
   return { ok: true, queued: items.length };
 });
