@@ -372,7 +372,7 @@
   }
 
   /* The glass material */
-  #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn {
+  .icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, #tabbar {
     background: var(--glass-tint);
     -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
     border: 1px solid var(--glass-edge);
@@ -415,16 +415,6 @@
   .switch::after { top: 2px; left: 2px; width: 24px; height: 24px; box-shadow: 0 2px 5px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.4,.6,1); }
   .switch.on::after { transform: translateX(18px); }
 
-  /* Floating Menu button */
-  #history-tab {
-    writing-mode: horizontal-tb; top: auto; transform: none;
-    right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b));
-    height: 48px; padding: 0 1.15rem; border-radius: 999px;
-    display: inline-flex; align-items: center; gap: .5rem;
-    font-size: .9rem; font-weight: 600; letter-spacing: 0; color: var(--text);
-  }
-  body.compact #history-tab { top: auto; bottom: calc(1rem + var(--safe-b)); }
-  body.has-mini.compact #history-tab { bottom: calc(6.25rem + var(--safe-b)); }
 
   /* Sidebar floats inset from the edges on iPad and laptop */
   #history-drawer {
@@ -450,9 +440,9 @@
     color: var(--text); box-shadow: inset 0 1px 0 var(--glass-hi);
   }
 
-  /* Toasts: above the Menu button on wide screens, a banner up top on the phone */
-  #toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(4.75rem + var(--safe-b)); align-items: flex-end; }
-  body.has-mini #toast-wrap { bottom: calc(4.75rem + var(--safe-b)); }
+  /* Toasts: bottom corner on wide screens, a banner up top on the phone */
+  #toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b)); align-items: flex-end; }
+  body.has-mini #toast-wrap { bottom: calc(1rem + var(--safe-b)); }
   .toast { border-radius: 18px; padding: .75rem 1rem; }
   body.compact #toast-wrap {
     top: calc(var(--safe-t) + .5rem); bottom: auto; left: .75rem; right: .75rem; align-items: stretch;
@@ -485,11 +475,7 @@
 
   /* Touch screens: 44pt targets, and 16px inputs so iOS doesn't zoom in */
   @media (pointer: coarse) {
-    #auth-button, #add-custom, #current-time, #stop-schedule, #generate-schedule,
-    #toggle-durations, #edit-courses, #this-week, #break-btn, #cmd-run, #music-save,
-    #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel, #auth-submit-btn,
     #focus-done, #focus-minus, #focus-plus, #focus-break, .drawer-tab, .seg, .amb-btn { min-height: 44px; }
-    #prev-week, #next-week { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     #deflen-down, #deflen-up { width: 40px; height: 40px; }
     .round-btn { width: 40px; height: 40px; }
     #focus-exit { padding: .75rem 1.25rem; }
@@ -498,14 +484,9 @@
   }
 
 
-  /* Phone planner toolbar: two tidy rows instead of a stray arrow */
-  body.compact #week-toolbar { display: grid; grid-template-columns: repeat(6, 1fr); width: 100%; }
-  body.compact #toggle-durations, body.compact #edit-courses { grid-column: span 3; }
-  body.compact #this-week { grid-column: span 4; }
-  body.compact #prev-week, body.compact #next-week { justify-content: center; display: inline-flex; align-items: center; }
 
   /* Tonight rows: capsule time stepper; on the phone drop "min" so names fit */
-  .stepper { border-radius: 999px; padding: 0 .15rem; }
+  span.stepper { border-radius: 999px; padding: 0 .15rem; }
   body.compact .tonight-row { gap: .6rem; }
   body.compact .min-label { display: none; }
   @media (pointer: coarse) {
@@ -514,13 +495,197 @@
     .t-minus, .t-plus { padding: .45rem .4rem; }
   }
 
+
+  /* ================================================================== *
+   * App chrome: top bar, large title, iPhone tab bar, grouped lists,
+   * and one control height everywhere so rows line up.
+   * ================================================================== */
+  body { --ctl-h: 36px; --bar-h: 52px; }
+  @media (pointer: coarse) { body { --ctl-h: 44px; } }
+  body::after { display: none; }   /* the top bar handles the status bar now */
+  button, #tabbar, #topbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+  /* Top bar: transparent at the top, glass once you scroll */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 950;
+    padding-top: var(--safe-t);
+    border-bottom: 1px solid transparent;
+    transition: background-color .2s ease, border-color .2s ease;
+  }
+  body.scrolled #topbar {
+    background: var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    border-bottom-color: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+  body.pinned #topbar { right: calc(var(--drawer-w) + 12px); }
+  .topbar-inner {
+    position: relative; max-width: 72rem; margin: 0 auto; height: var(--bar-h);
+    display: flex; align-items: center; gap: .75rem;
+    padding: 0 max(1rem, calc(var(--safe-r) + .75rem)) 0 max(1rem, calc(var(--safe-l) + .75rem));
+  }
+  @media (min-width: 640px) {
+    .topbar-inner { padding: 0 max(1.5rem, calc(var(--safe-r) + 1rem)) 0 max(1.5rem, calc(var(--safe-l) + 1rem)); }
+  }
+  #topbar-title {
+    font-size: 17px; font-weight: 650; letter-spacing: -.01em;
+    opacity: 0; transition: opacity .2s ease; pointer-events: none;
+  }
+  body.compact #topbar-title { position: absolute; left: 0; right: 0; text-align: center; }
+  body.scrolled #topbar-title { opacity: 1; }
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: .6rem; position: relative; }
+
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 50%; color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  #topbar #history-tab {
+    position: static; transform: none; writing-mode: horizontal-tb; padding: 0;
+    width: 36px; height: 36px; border-radius: 50%; display: inline-flex;
+  }
+  body.compact #topbar #history-tab { display: none; }
+  .auth-btn {
+    height: 34px; padding: 0 1rem; border-radius: 999px; font-size: .85rem; font-weight: 600;
+    background: var(--accent); color: var(--on-accent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .auth-btn.avatar {
+    width: 36px; height: 36px; padding: 0; font-size: 15px; font-weight: 650;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 80%, white), var(--accent));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  @media (pointer: coarse) {
+    .icon-btn, #topbar #history-tab, .auth-btn.avatar { width: 40px; height: 40px; }
+    .auth-btn { height: 40px; }
+  }
+
+  /* Large title */
+  body > .max-w-6xl { padding-top: calc(var(--safe-t) + var(--bar-h) + .25rem); }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .01em; margin-bottom: .1rem; }
+  .large-title { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; }
+  @media (min-width: 640px) { .large-title { font-size: 40px; } }
+
+  /* Section headings and text buttons */
+  section.panel h2, #week-head h2, section > .flex > h2 { font-size: 22px; letter-spacing: -.015em; }
+  .text-btn {
+    color: var(--accent); font-size: 15px; font-weight: 600; background: none; border: 0;
+    padding: .35rem .5rem; margin: -.35rem -.5rem; border-radius: 10px;
+  }
+  @media (hover: hover) { .text-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+  #week-toolbar .text-btn { margin: 0; }
+  body.compact .text-xs { font-size: 13px; line-height: 1.35; }
+
+  /* One control height, so fields and buttons on a row always line up */
+  #custom-task-input, #add-custom, #schedule-start-time-input, #current-time, #stop-schedule,
+  #generate-schedule, #cmd-input, #cmd-run, #music-url, #music-save, #auth-email, #auth-password,
+  #auth-submit-btn, #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel,
+  #break-btn, .m-add-ctl, .sched-done, .sched-stepper {
+    height: var(--ctl-h); min-height: 0;
+  }
+  #add-custom, #current-time, #stop-schedule, #generate-schedule, #cmd-run, #music-save, #auth-submit-btn,
+  #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel, #break-btn, button.m-add-ctl, .sched-done {
+    display: inline-flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0;
+  }
+  #break-btn, #cmd-run, #auth-submit-btn { display: flex; }
+  div.sched-stepper { border-radius: 999px; }
+  .sched-stepper button { height: 100%; }
+  .stepper { height: 30px; }
+  .stepper > * { height: 100%; }
+  @media (pointer: coarse) { .stepper { height: 34px; } }
+
+  /* Schedule controls: start time on the left, actions on the right;
+     two full-width rows on the phone */
+  #sched-controls { row-gap: .6rem; }
+  body.compact #sched-controls { display: grid; grid-template-columns: 1fr; }
+  body.compact #start-group { width: 100%; }
+  body.compact #start-group input { flex: 1; min-width: 0; }
+  body.compact #sched-actions { margin-left: 0; width: 100%; }
+  body.compact #sched-actions > button:not(.hidden) { flex: 1; }
+
+  /* Week planner header: text actions plus one joined week switcher */
+  #week-toolbar { gap: 1rem; }
+  .nav-group {
+    display: inline-flex; align-items: center; height: var(--ctl-h); padding: 3px;
+    border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line);
+  }
+  .nav-group button {
+    height: 100%; min-width: calc(var(--ctl-h) - 6px); padding: 0 .7rem; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .8rem; font-weight: 600; color: var(--text); background: transparent;
+  }
+  @media (hover: hover) { .nav-group button:hover { background: var(--panel); } }
+  #week-toolbar .text-btn { font-size: 14px; }
+  body.compact #week-head { row-gap: .5rem; }
+  body.compact #week-toolbar { width: 100%; gap: .25rem; flex-wrap: nowrap; }
+  body.compact #week-toolbar .text-btn { padding: .35rem .4rem; }
+  body.compact .nav-group { margin-left: auto; }
+  body.compact .nav-group button { padding: 0 .55rem; }
+  @media (max-width: 360px) { body.compact #week-toolbar { flex-wrap: wrap; } }
+  #page-header { margin-bottom: 1.25rem; }
+  @media (min-width: 640px) { #page-header { margin-bottom: 1.75rem; } }
+
+  /* Phone day picker: a segmented control */
+  .day-seg { background: var(--panel-2); border: 1px solid var(--line); padding: 4px; border-radius: 18px; }
+  .day-seg button { border-radius: 14px; padding: .45rem 0; }
+
+  /* Tonight: an inset grouped list, like Reminders */
+  #tonight-list:not(:empty) {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  }
+  #tonight-list > li {
+    margin: 0 !important; background: transparent !important; border: 0 !important; border-radius: 0 !important;
+    position: relative; min-height: 52px; padding-top: .55rem; padding-bottom: .55rem;
+  }
+  #tonight-list > li + li::before {
+    content: ''; position: absolute; top: 0; right: 0; left: 2.9rem; height: 1px;
+    background: var(--line);
+  }
+  #tonight-list > li.sortable-chosen { background: var(--panel) !important; }
+
+  /* Schedule: clean timeline rows, the current task as a highlighted card */
+  #schedule-list > li.sched-row {
+    border: 0 !important; background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-radius: 14px;
+    min-height: 48px;
+  }
+  #schedule-list > li.sched-active { border-radius: 18px; border-width: 1.5px !important; }
+
+  /* Focus mode on the phone: Done on top, three equal buttons below */
+  body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
+  body.compact #focus-done { grid-column: 1 / -1; }
+
+  /* iPhone tab bar */
+  #tabbar { display: none; }
+  body.compact #tabbar {
+    position: fixed; z-index: 1160; left: calc(.75rem + var(--safe-l)); right: calc(.75rem + var(--safe-r));
+    bottom: calc(max(.5rem, var(--safe-b) - .35rem));
+    height: 62px; border-radius: 999px; padding: 0 .35rem;
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  }
+  #tabbar button {
+    height: 52px; margin: 0 2px; border-radius: 999px; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+  }
+  #tabbar button svg { width: 23px; height: 23px; }
+  #tabbar button.active { color: var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
+  #tabbar button:active { transform: scale(.94); }
+  body.compact > .max-w-6xl { padding-bottom: calc(7rem + var(--safe-b)); }
+  body.compact #history-drawer > .overflow-y-auto { padding-bottom: calc(6.5rem + var(--safe-b)); }
+  body.compact #history-close { display: none; }
+  body.compact #drawer-title { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
+  body.compact .drawer-tab[data-tab="add"], body.compact .drawer-tab[data-tab="todo"],
+  body.compact .drawer-tab[data-tab="history"] { display: none; }
+  body.compact #history-drawer[data-tab="add"] #drawer-seg, body.compact #history-drawer[data-tab="todo"] #drawer-seg,
+  body.compact #history-drawer[data-tab="history"] #drawer-seg { display: none; }
+  body.compact #mini-player { bottom: calc(max(.5rem, var(--safe-b) - .35rem) + 70px); }
+  body.compact #focus-overlay { z-index: 1300; }
+
   /* Accessibility settings */
   @media (prefers-reduced-transparency: reduce) {
-    #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, .modal-overlay, body::after {
+    .icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, .modal-overlay, #tabbar, body.scrolled #topbar {
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     }
-    #history-tab, .toast, #mini-player, .modal-content, #history-drawer, .round-btn { background: var(--panel) !important; }
-    body::after { background: var(--bg); }
+    .icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, #tabbar { background: var(--panel) !important; }
+    body.scrolled #topbar { background: var(--bg) !important; }
     body::before, #focus-overlay::before { display: none; }
   }
   @media (prefers-contrast: more) {
@@ -535,18 +700,23 @@
 </head>
 <body class="min-h-screen">
 
+<nav id="topbar" aria-label="Top bar">
+  <div class="topbar-inner">
+    <div id="topbar-title" aria-hidden="true">Homework Hub</div>
+    <div class="topbar-actions">
+      <span id="user-info" class="hidden"></span>
+      <button id="history-tab" class="icon-btn" aria-label="Open menu" title="Menu"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button id="auth-button" class="auth-btn">Loading…</button>
+    </div>
+  </div>
+</nav>
+
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
 
   <!-- Header -->
-  <header class="flex flex-wrap items-baseline justify-between gap-4 mb-8">
-    <div>
-      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Homework Hub</h1>
-      <p class="text-sm mt-1" style="color:var(--muted)">Plan the week, pick tonight's work, run the clock.</p>
-    </div>
-    <div class="flex items-center gap-3">
-      <span id="user-info" class="text-xs" style="color:var(--muted)"></span>
-      <button id="auth-button" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Loading…</button>
-    </div>
+  <header id="page-header" class="mb-6">
+    <p id="today-label" class="eyebrow"></p>
+    <h1 id="large-title" class="large-title">Homework Hub</h1>
   </header>
 
   <!-- Tonight + Schedule -->
@@ -556,7 +726,7 @@
     <section class="panel p-5 sm:p-6">
       <div class="flex items-baseline justify-between mb-1">
         <h2 class="text-xl font-bold">Tonight</h2>
-        <button id="clear-tonight" class="text-xs hover:underline" style="color:var(--muted)">Clear list</button>
+        <button id="clear-tonight" class="text-btn">Clear list</button>
       </div>
       <p class="text-xs mb-4" style="color:var(--muted)">Drag to set the order you'll work in.</p>
 
@@ -582,15 +752,17 @@
         <h2 class="text-xl font-bold">Schedule</h2>
         <div class="flex items-baseline gap-3">
           <span id="finish-label" class="text-xs" style="color:var(--muted)"></span>
-          <button id="focus-enter" class="hidden text-xs font-semibold hover:underline" style="color:var(--accent)">Focus</button>
+          <button id="focus-enter" class="hidden text-btn">Focus</button>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 mb-4">
-        <label for="schedule-start-time-input" class="text-xs" style="color:var(--muted)">Start at</label>
-        <input type="time" id="schedule-start-time-input" class="field px-2 py-1.5 text-sm"/>
-        <button id="current-time" class="px-3 py-1.5 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Now</button>
-        <div class="ml-auto flex items-center gap-2">
+      <div id="sched-controls" class="flex flex-wrap items-center gap-2 mb-4">
+        <div id="start-group" class="flex items-center gap-2">
+          <label for="schedule-start-time-input" class="text-xs" style="color:var(--muted)">Start at</label>
+          <input type="time" id="schedule-start-time-input" class="field px-3 text-sm"/>
+          <button id="current-time" class="px-3 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Now</button>
+        </div>
+        <div id="sched-actions" class="ml-auto flex items-center gap-2">
           <button id="stop-schedule" class="hidden px-3 py-1.5 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Stop</button>
           <button id="generate-schedule" class="px-4 py-1.5 rounded-lg text-sm font-semibold" style="background:var(--accent)">Start schedule</button>
         </div>
@@ -608,18 +780,20 @@
 
   <!-- Week planner -->
   <section>
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div id="week-head" class="flex flex-wrap items-center justify-between gap-3 mb-2">
       <h2 class="text-xl font-bold">Week planner</h2>
       <div id="week-toolbar" class="flex flex-wrap items-center gap-2">
-        <button id="toggle-durations" class="px-3 py-2 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Show times</button>
-        <button id="edit-courses" class="px-3 py-2 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Edit courses</button>
-        <button id="prev-week" aria-label="Previous week" class="px-3 py-2 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">
+        <button id="toggle-durations" class="text-btn">Show times</button>
+        <button id="edit-courses" class="text-btn">Edit courses</button>
+        <div class="nav-group">
+        <button id="prev-week" aria-label="Previous week">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
         </button>
-        <button id="this-week" class="px-3 py-2 rounded-lg text-xs font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Today</button>
-        <button id="next-week" aria-label="Next week" class="px-3 py-2 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">
+        <button id="this-week">Today</button>
+        <button id="next-week" aria-label="Next week">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
         </button>
+        </div>
       </div>
     </div>
     <p id="week-label" class="text-sm mb-4" style="color:var(--muted)"></p>
@@ -659,14 +833,21 @@
 <div id="toast-wrap"></div>
 
 <!-- Sidebar -->
-<button id="history-tab" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Menu</span></button>
+<!-- iPhone tab bar -->
+<nav id="tabbar" aria-label="Sections">
+  <button data-go="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 2.5v4M16 2.5v4"/></svg><span>Today</span></button>
+  <button data-go="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
+  <button data-go="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>To-do</span></button>
+  <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
+  <button data-go="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><span>More</span></button>
+</nav>
 <div id="history-scrim" class="hidden"></div>
 <aside id="history-drawer" aria-label="Menu">
   <div class="flex items-center justify-between px-5 pt-5 pb-3">
     <h2 id="drawer-title" class="text-lg font-bold">History</h2>
     <button id="history-close" aria-label="Close menu" class="round-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div class="grid grid-cols-3 gap-1 mx-5 mb-4 p-1 rounded-xl" style="background:var(--panel-2)">
+  <div id="drawer-seg" class="grid grid-cols-3 gap-1 mx-5 mb-4 p-1 rounded-xl" style="background:var(--panel-2)">
     <button class="drawer-tab" data-tab="add">Add</button>
     <button class="drawer-tab" data-tab="todo">To-do</button>
     <button class="drawer-tab active" data-tab="history">History</button>
@@ -874,7 +1055,7 @@
   <div id="focus-clock" class="countdown"></div>
   <div id="focus-note" class="text-sm mt-2 mb-8" style="color:var(--muted)"></div>
   <div class="bar w-full mb-8" style="max-width:520px"><div id="focus-fill" style="width:0%"></div></div>
-  <div class="flex flex-wrap gap-2 justify-center">
+  <div id="focus-actions" class="flex flex-wrap gap-2 justify-center">
     <button id="focus-done" class="px-6 py-3 rounded-xl font-semibold" style="background:var(--good);color:var(--on-good)">Done, next up</button>
     <button id="focus-minus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">&minus;5</button>
     <button id="focus-plus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">+5</button>
@@ -1592,17 +1773,29 @@ function showDrawerTab(name) {
   if (name === 'upcoming') renderUpcoming();
   if (name === 'settings') renderSettingsPanel();
   if (name === 'music') renderMusicPanel();
+  syncTabbar();
 }
 
 function openHistory(tab) {
   showDrawerTab(tab || currentDrawerTab);
   $('history-drawer').classList.add('open');
   $('history-scrim').classList.remove('hidden');
+  syncTabbar();
 }
 function closeHistory() {
   if (settings.pinned) setPinned(false);
   $('history-drawer').classList.remove('open');
   $('history-scrim').classList.add('hidden');
+  syncTabbar();
+}
+
+/* iPhone tab bar: Today is the main page; the rest open the menu sheet. */
+const MORE_TABS = ['upcoming', 'music', 'settings'];
+function syncTabbar() {
+  const open = $('history-drawer').classList.contains('open');
+  const key = !open ? 'home' : MORE_TABS.includes(currentDrawerTab) ? 'more' : currentDrawerTab;
+  document.querySelectorAll('#tabbar [data-go]').forEach(b => b.classList.toggle('active', b.dataset.go === key));
+  $('history-drawer').dataset.tab = currentDrawerTab;
 }
 
 function setPinned(on) {
@@ -3032,7 +3225,7 @@ function buildScheduleRow(row) {
   const label = `<span class="font-semibold" style="color:${colorFor(t.cls)}">${escapeHtml(t.cls)}</span><span class="ml-1.5">${escapeHtml(t.name)}</span>`;
 
   if (row.state === 'active') {
-    li.className = 'p-4 rounded-xl';
+    li.className = 'sched-active p-4 rounded-xl';
     li.style.background = 'var(--panel-2)';
     li.style.border = '1px solid var(--accent)';
     li.innerHTML = `
@@ -3048,7 +3241,7 @@ function buildScheduleRow(row) {
       <div class="bar mb-3 js-bar"><div class="js-fill" style="width:0%"></div></div>
       <div class="flex gap-2">
         <button class="sched-done flex-1 px-3 py-2 rounded-lg text-sm font-semibold" style="background:var(--good);color:var(--on-good)">Done, next up</button>
-        <div class="flex items-center rounded-lg overflow-hidden shrink-0" style="background:var(--panel);border:1px solid var(--line)">
+        <div class="sched-stepper flex items-center rounded-lg overflow-hidden shrink-0" style="background:var(--panel);border:1px solid var(--line)">
           <button class="sched-minus px-2.5 py-2" title="Less time">${CARET_DOWN}</button>
           <span class="js-mins text-sm font-semibold countdown w-14 text-center"></span>
           <button class="sched-plus px-2.5 py-2" title="More time">${CARET_UP}</button>
@@ -3069,7 +3262,7 @@ function buildScheduleRow(row) {
   }
 
   const isDone = row.state === 'done';
-  li.className = 'flex items-center gap-3 px-3 py-2 rounded-xl';
+  li.className = 'sched-row flex items-center gap-3 px-3 py-2 rounded-xl';
   li.style.border = '1px solid var(--line)';
   li.style.opacity = isDone ? '.45' : '.85';
   li.innerHTML = `
@@ -3493,7 +3686,7 @@ function buildCalendarMobile() {
   if (mobileDayIndex == null || mobileDayIndex < 0 || mobileDayIndex > 4) mobileDayIndex = todayIdx >= 0 ? todayIdx : 0;
 
   const tabs = document.createElement('div');
-  tabs.className = 'grid grid-cols-5 gap-1.5 mb-3';
+  tabs.className = 'day-seg grid grid-cols-5 gap-1 mb-3';
   for (let i = 0; i < 5; i++) {
     const d = addDays(weekStart, i);
     const selected = i === mobileDayIndex;
@@ -3502,7 +3695,7 @@ function buildCalendarMobile() {
     btn.className = 'py-1.5 rounded-lg text-xs font-semibold leading-tight';
     btn.style.cssText = selected
       ? 'background:var(--accent);color:var(--on-accent)'
-      : 'background:var(--panel-2);border:1px solid var(--line);color:var(--muted)';
+      : 'color:var(--muted)';
     btn.innerHTML = `${d.toLocaleDateString(undefined, { weekday: 'short' })}<br>
       <span style="font-weight:500">${count ? count : '\u00b7'}</span>`;
     btn.onclick = () => { mobileDayIndex = i; buildCalendar(); };
@@ -3526,7 +3719,7 @@ function buildCalendarMobile() {
   addRow.style.borderTop = '1px solid var(--line)';
 
   const select = document.createElement('select');
-  select.className = 'field px-1.5 py-1.5 text-xs shrink-0';
+  select.className = 'field m-add-ctl px-2 text-xs shrink-0';
   select.style.maxWidth = '38%';
   classList.forEach(c => {
     const opt = document.createElement('option');
@@ -3537,13 +3730,13 @@ function buildCalendarMobile() {
   select.addEventListener('change', () => { mobileAddCls = select.value; });
 
   const input = document.createElement('input');
-  input.className = 'field flex-1 min-w-0 px-2 py-1.5 text-xs';
+  input.className = 'field m-add-ctl flex-1 min-w-0 px-3 text-xs';
   input.placeholder = 'Add assignment\u2026';
   input.value = mobileAddText;
   input.addEventListener('input', () => { mobileAddText = input.value; });
 
   const addBtn = document.createElement('button');
-  addBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0';
+  addBtn.className = 'm-add-ctl px-4 rounded-lg text-sm font-semibold shrink-0';
   addBtn.style.background = 'var(--accent)';
   addBtn.textContent = 'Add';
 
@@ -3910,15 +4103,23 @@ if (auth) {
 
     if (user) {
       userId = user.uid;
-      authButton.textContent = 'Sign out';
+      authButton.textContent = ((user.email || '?').trim()[0] || '?').toUpperCase();
+      authButton.classList.add('avatar');
+      authButton.title = user.email || 'Account';
+      authButton.setAttribute('aria-label', 'Account');
       userInfo.textContent = user.email || '';
-      authButton.onclick = () => confirmAction('Sign out of Homework Hub?', 'Sign out', () => signOut(auth));
+      authButton.onclick = () => confirmAction(
+        user.email ? `Signed in as ${user.email}. Sign out of Homework Hub?` : 'Sign out of Homework Hub?',
+        'Sign out', () => signOut(auth));
       attachListeners();
       restorePush();
     } else {
       userId = null;
       pushReady = false;
       authButton.textContent = 'Log in';
+      authButton.classList.remove('avatar');
+      authButton.title = '';
+      authButton.removeAttribute('aria-label');
       userInfo.textContent = '';
       authButton.onclick = () => showAuthModal('login');
       if (unsubscribeTasks) { unsubscribeTasks(); unsubscribeTasks = null; }
@@ -4100,6 +4301,25 @@ $('install-btn').onclick = async () => {
 document.querySelectorAll('.drawer-tab').forEach(btn => {
   btn.onclick = () => showDrawerTab(btn.dataset.tab);
 });
+document.querySelectorAll('#tabbar [data-go]').forEach(btn => {
+  btn.onclick = () => {
+    const go = btn.dataset.go;
+    if (go === 'home') { closeHistory(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (go === 'more') openHistory(MORE_TABS.includes(currentDrawerTab) ? currentDrawerTab : 'settings');
+    else openHistory(go);
+  };
+});
+
+// Large title: the small title appears in the top bar once it scrolls away.
+function paintTodayLabel() {
+  $('today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+paintTodayLabel();
+setInterval(paintTodayLabel, 60000);
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => document.body.classList.toggle('scrolled', !e.isIntersecting),
+    { rootMargin: '-60px 0px 0px 0px' }).observe($('large-title'));
+}
 
 $('set-smart').onclick = () => toggleSetting('smartDurations');
 $('set-chime').onclick = () => { toggleSetting('chime'); if (settings.chime) playChime(); };
