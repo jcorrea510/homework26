@@ -75,7 +75,7 @@ export async function setTaskDone(taskId, done) {
       delete completions[taskId];
     }
     S.tasksCache[taskId] = { ...task, done };   // apply locally first, so the
-    await saveScheduleMeta(next);             // list doesn't jump between writes
+    saveScheduleMeta(next);                   // list doesn't jump between writes
   }
 
   if (done) {
@@ -95,6 +95,9 @@ export async function setTaskDone(taskId, done) {
   }
 
   S.tasksCache[taskId] = { ...task, done };
+  S.tonightSignature = null;                  // show it now; never wait for the server
+  renderTonight();
+  renderSchedule();
   await updateTaskInDb(taskId, { done });
 }
 

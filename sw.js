@@ -14,7 +14,7 @@ const ASSETS = ["assets/app.css?v=83d610316e","assets/app.js?v=383ba88efc","asse
 // (iOS and installed apps ask for them by name). They are saved again on every install, and
 // `npm run assets` folds their contents into VERSION, so a new icon means a new worker.
 // Keep this a JSON-style list (double quotes): the build reads it.
-const STATIC = ["manifest.webmanifest","favicon.ico","icons/icon.svg","icons/favicon-32.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png"];
+const STATIC = ["manifest.webmanifest","favicon.ico","icons/icon.svg","icons/favicon-32.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];
 
 const SHELL = 'hh-shell';   // the page itself
 const FILES = 'hh-files';   // assets/name?v=hash: never change under the same name

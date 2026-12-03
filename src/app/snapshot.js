@@ -3,6 +3,7 @@
 import { S } from './state.js';
 import { DEFAULT_SETTINGS } from './config.js';
 import { $ } from './dom.js';
+import { refreshSyncStatus } from './sync-status.js';
 import { renderTodos } from './todo.js';
 
 /* Last-known data, kept on this device so the app opens showing it at once.
@@ -43,4 +44,5 @@ export function restoreSnapshot() {
   authButton.textContent = ((snap.email || '?').trim()[0] || '?').toUpperCase();
   authButton.classList.add('avatar');
   authButton.setAttribute('aria-label', 'Account');
+  refreshSyncStatus();   // opened offline: say so before sign-in has even finished
 }

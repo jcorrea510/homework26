@@ -5,13 +5,16 @@ import { CLASSES, DEFAULT_SETTINGS, appId } from './config.js';
 import { $ } from './dom.js';
 import { closeHistory, openHistory, setPinned, syncPinButton } from './drawer.js';
 import { renderHistory } from './history.js';
+import { setLoginPrompt, trackQueuedWrites } from './db.js';
 import { confirmAction, showMessage } from './modals.js';
 import { refreshLiveStatus, restorePush } from './notifications.js';
 import { maybeRollover } from './rollover.js';
 import { renderSchedule } from './schedule-view.js';
 import { syncDurationToggle } from './settings-panel.js';
 import { forgetSnapshot, saveSnapshot } from './snapshot.js';
+import { refreshSyncStatus } from './sync-status.js';
 import { applyTheme } from './theme.js';
+import { showToast } from './toasts.js';
 import { renderTodos } from './todo.js';
 import { renderTonight } from './tonight.js';
 import { buildCalendar, paintCalendar } from './week.js';
@@ -36,6 +39,61 @@ function showAuthModal(mode) {
   authModal.classList.remove('hidden');
 }
 
+/* ------------------------------------------------------------------ *
+ * Live listeners
+ *
+ * Firestore keeps a copy of the account's data on the device, so a listener's first answer
+ * can come from that copy (metadata.fromCache) before the server's. That copy is real data,
+ * with one exception: an empty answer from a cache that never held anything (the first open
+ * on this device, or after the browser cleared it) while offline. Then the last-known
+ * snapshot from localStorage (snapshot.js) stays on screen until the server answers, so an
+ * offline open never wipes the page, and the "loaded" flags stay false so nothing (rollover,
+ * the snapshot, the push plan) acts on an empty copy.
+ *
+ * includeMetadataChanges: true, so the server's confirmation arrives even when it changes
+ * nothing; answers that only change the sync state are skipped after that.
+ * ------------------------------------------------------------------ */
+
+const LIVE = { includeMetadataChanges: true };
+
+/** A single document. onData(snap) runs for the first trustworthy answer and each real change. */
+function listenDoc(ref, onData, onError) {
+  let live = false, last = null;
+  return onSnapshot(ref, LIVE, (snap) => {
+    if (!live && snap.metadata?.fromCache && !snap.exists()) return;   // nothing cached yet
+    const key = snap.exists() ? JSON.stringify(snap.data()) : '';
+    if (live && key === last) return;                                   // sync state only
+    live = true;
+    last = key;
+    onData(snap);
+  }, onError);
+}
+
+/**
+ * A collection. onData(snap, partial): partial is true while the device's copy started out
+ * empty and the server hasn't answered yet. Then snap holds only what was changed here since
+ * (docChanges), to lay over the last-known snapshot rather than replace it.
+ */
+function listenCollection(ref, onData, onError) {
+  let mode = 'waiting';   // 'waiting' -> 'live', or 'waiting' -> 'overlay' -> 'live'
+  return onSnapshot(ref, LIVE, (snap) => {
+    const fromCache = !!snap.metadata?.fromCache;
+    if (mode !== 'live' && fromCache) {
+      if (mode === 'waiting' && snap.empty) { mode = 'overlay'; return; }
+      if (mode === 'overlay') { onData(snap, true); return; }
+    }
+    if (mode === 'live' && !snap.docChanges().length) return;          // sync state only
+    mode = 'live';
+    onData(snap, false);
+  }, onError);
+}
+
+function listenerFailed(what, error) {
+  console.error(`Error fetching ${what}:`, error);
+  if (!S.auth?.currentUser) return;   // refused because this device just signed out: nothing to retry
+  showToast(`Couldn't load your ${what}.`, { action: 'Try again', onAction: () => { if (S.userId && S.db) attachListeners(); }, tone: 'error' });
+}
+
 function attachListeners() {
   if (unsubscribeTasks) { unsubscribeTasks(); unsubscribeTasks = null; }
   if (unsubscribeSchedule) { unsubscribeSchedule(); unsubscribeSchedule = null; }
@@ -45,10 +103,10 @@ function attachListeners() {
   S.tasksLoaded = false; S.settingsLoaded = false; S.scheduleLoaded = false;
 
   const historyRef = collection(S.db, `artifacts/${appId}/users/${S.userId}/history`);
-  unsubscribeHistory = onSnapshot(historyRef, (snap) => {
-    S.historyCache = {};
-    S.historyIndex = {};
-    snap.docs.forEach(d => {
+  unsubscribeHistory = listenCollection(historyRef, (snap, partial) => {
+    if (!partial) { S.historyCache = {}; S.historyIndex = {}; }
+    const docs = partial ? snap.docChanges().filter(c => c.type !== 'removed').map(c => c.doc) : snap.docs;
+    docs.forEach(d => {
       const data = d.data() || {};
       S.historyCache[d.id] = { entries: data.entries || {} };
       Object.entries(data.entries || {}).forEach(([taskId, e]) => { S.historyIndex[taskId] = e; });
@@ -61,7 +119,7 @@ function attachListeners() {
   });
 
   const todosRef = doc(S.db, `artifacts/${appId}/users/${S.userId}/data/todos`);
-  unsubscribeTodos = onSnapshot(todosRef, (snap) => {
+  unsubscribeTodos = listenDoc(todosRef, (snap) => {
     const incoming = (snap.exists() && Array.isArray(snap.data().items)) ? snap.data().items : [];
     // Don't clobber what's being typed: only repaint when the change came from elsewhere.
     const payload = JSON.stringify(incoming);
@@ -75,7 +133,7 @@ function attachListeners() {
   });
 
   const settingsRef = doc(S.db, `artifacts/${appId}/users/${S.userId}/data/settings`);
-  unsubscribeSettings = onSnapshot(settingsRef, (snap) => {
+  unsubscribeSettings = listenDoc(settingsRef, (snap) => {
     const saved = snap.exists() ? snap.data().classes : null;
     S.settingsCache = snap.exists() ? snap.data() : {};
     const before = S.settings.theme;
@@ -97,22 +155,27 @@ function attachListeners() {
   });
 
   const tasksRef = collection(S.db, `artifacts/${appId}/users/${S.userId}/tasks`);
-  unsubscribeTasks = onSnapshot(tasksRef, (snap) => {
-    S.tasksCache = {};
-    snap.docs.forEach(d => { S.tasksCache[d.id] = { id: d.id, ...d.data() }; });
-    S.tasksLoaded = true;
+  unsubscribeTasks = listenCollection(tasksRef, (snap, partial) => {
+    if (partial) {
+      // Changes made on this device since an empty-cache open: merge them into what's shown.
+      snap.docChanges().forEach(c => {
+        if (c.type === 'removed') delete S.tasksCache[c.doc.id];
+        else S.tasksCache[c.doc.id] = { ...S.tasksCache[c.doc.id], id: c.doc.id, ...c.doc.data() };
+      });
+    } else {
+      S.tasksCache = {};
+      snap.docs.forEach(d => { S.tasksCache[d.id] = { id: d.id, ...d.data() }; });
+      S.tasksLoaded = true;
+    }
     renderTonight();
     if (S.mobileMode) buildCalendar(); else paintCalendar();
     renderSchedule();
     maybeRollover();
     saveSnapshot();
-  }, (error) => {
-    console.error("Error fetching tasks:", error);
-    showMessage("Couldn't load your tasks. Check your connection and reload.");
-  });
+  }, (error) => listenerFailed('tasks', error));
 
   const scheduleRef = doc(S.db, `artifacts/${appId}/users/${S.userId}/data/schedule`);
-  unsubscribeSchedule = onSnapshot(scheduleRef, (snap) => {
+  unsubscribeSchedule = listenDoc(scheduleRef, (snap) => {
     const d = snap.exists() ? snap.data() : {};
     S.scheduleMeta = {
       startAt: d.startAt ?? null,
@@ -123,14 +186,14 @@ function attachListeners() {
     S.scheduleLoaded = true;
     renderSchedule();
     saveSnapshot();
-  }, (error) => {
-    console.error("Error fetching schedule:", error);
-    showMessage("Couldn't load your schedule. Check your connection and reload.");
-  });
+  }, (error) => listenerFailed('schedule', error));
+
+  trackQueuedWrites();
 }
 
 /** Runs once at startup, from main.js. */
 export function initAuth() {
+  setLoginPrompt(() => showAuthModal('login'));
   $('auth-toggle-btn').addEventListener('click', () => showAuthModal(isLogin ? 'signup' : 'login'));
   $('auth-cancel-btn').addEventListener('click', () => authModal.classList.add('hidden'));
 
@@ -177,6 +240,7 @@ export function initAuth() {
           user.email ? `Signed in as ${user.email}. Sign out of Homework Hub?` : 'Sign out of Homework Hub?',
           'Sign out', () => signOut(S.auth));
         attachListeners();
+        refreshSyncStatus();
         restorePush();
         refreshLiveStatus();
       } else {
@@ -207,6 +271,7 @@ export function initAuth() {
         renderTonight();
         paintCalendar();
         renderSchedule();
+        refreshSyncStatus();
       }
     });
   } else {
