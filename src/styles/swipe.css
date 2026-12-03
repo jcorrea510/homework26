@@ -1,0 +1,88 @@
+/* Swipe actions on task rows (src/app/swipe.js).
+   A row (.swipe-row) clips two layers: .swipe-bg (the action's colour, one per side, held
+   still) and .swipe-fg (the row's content, which slides). The foreground is transparent and
+   swipe.js clips the colour to the strip the content has uncovered, so the row keeps its own
+   background, border and the list's separators. */
+.swipe-row {
+  position: relative; overflow: hidden; touch-action: pan-y;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.swipe-row input { -webkit-user-select: text; user-select: text; }   /* typing in the minutes box */
+.swipe-fg { position: relative; z-index: 1; }
+.swipe-row.swiping .swipe-fg { will-change: transform; }
+
+/* Tonight rows are a flex line: the content layer takes the row's place in it. */
+.tonight-row.swipe-row > .swipe-fg {
+  flex: 1 1 auto; min-width: 0; align-self: stretch;
+  display: flex; align-items: center; gap: inherit;
+}
+/* The list's hairline separators stay above the colour. */
+#tonight-list > li.swipe-row + li.swipe-row::before { z-index: 2; }
+
+/* The action layers */
+.swipe-bg {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  display: flex; align-items: center; gap: .5rem; padding: 0 1.25rem;
+  font-size: .8125rem; font-weight: 600; letter-spacing: .01em; white-space: nowrap;
+  background: var(--sw); color: var(--sw-on);
+  opacity: 0; clip-path: inset(0 0 0 100%); -webkit-clip-path: inset(0 0 0 100%);
+  /* Until the row is armed the colour is muted; saturate keeps the text contrast the same. */
+  filter: saturate(.35);
+  transition: filter .16s ease;
+}
+.swipe-bg-lead { justify-content: flex-start; clip-path: inset(0 100% 0 0); -webkit-clip-path: inset(0 100% 0 0); }
+.swipe-bg-trail { justify-content: flex-end; }
+.swipe-row.dir-lead .swipe-bg-lead,
+.swipe-row.dir-trail .swipe-bg-trail { opacity: 1; }
+.swipe-row.armed .swipe-bg { filter: none; }
+.swipe-bg .sw-ic {
+  width: 22px; height: 22px; flex: none;
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+}
+.swipe-row.armed .swipe-bg .sw-ic { transform: scale(1.18); }
+
+/* Colours: the label is at least 4.4:1 on the solid colour in every theme. */
+.swipe-bg[data-tone="good"]   { --sw: var(--good); --sw-on: var(--on-good); }
+.swipe-bg[data-tone="accent"] { --sw: var(--accent-fill, var(--accent)); --sw-on: var(--on-accent); }
+.swipe-bg[data-tone="warn"]   { --sw: var(--warn); --sw-on: var(--bg); }
+body.theme-daylight .swipe-bg[data-tone="warn"],
+body.theme-paper .swipe-bg[data-tone="warn"] { --sw-on: #fff; }
+
+/* Endings: spring back, slide out, close up */
+.swipe-row.settle-back .swipe-fg,
+.swipe-row.settle-back .swipe-bg {
+  transition: transform .34s cubic-bezier(.25, 1.3, .5, 1), clip-path .34s cubic-bezier(.25, 1.3, .5, 1),
+              -webkit-clip-path .34s cubic-bezier(.25, 1.3, .5, 1), filter .16s ease;
+}
+.swipe-row.settle-out .swipe-fg,
+.swipe-row.settle-out .swipe-bg {
+  transition: transform .24s cubic-bezier(.2, .75, .25, 1), clip-path .24s cubic-bezier(.2, .75, .25, 1),
+              -webkit-clip-path .24s cubic-bezier(.2, .75, .25, 1), filter .16s ease;
+}
+.swipe-row.collapsing {
+  transition: height .2s cubic-bezier(.2, .75, .25, 1), padding .2s cubic-bezier(.2, .75, .25, 1), opacity .2s ease;
+}
+.swipe-row.collapsing::before { opacity: 0; transition: opacity .15s ease; }
+.swipe-row.swipe-in { animation: swipe-in .24s ease-out; }
+@keyframes swipe-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* +5 min: the new times light up for a moment */
+.swipe-flash { animation: swipe-flash .8s ease-out; }
+@keyframes swipe-flash { 0%, 45% { color: var(--accent); } }
+
+/* First run on a touch device: the first row peeks left once */
+.swipe-row.hinting .swipe-fg { animation: swipe-hint 1.2s cubic-bezier(.45, 0, .2, 1); }
+.swipe-row.hinting .swipe-bg-trail { opacity: 1; animation: swipe-hint-bg 1.2s cubic-bezier(.45, 0, .2, 1); }
+@keyframes swipe-hint { 0%, 100% { transform: none; } 35%, 60% { transform: translateX(-44px); } }
+@keyframes swipe-hint-bg {
+  0%, 100% { clip-path: inset(0 0 0 100%); -webkit-clip-path: inset(0 0 0 100%); }
+  35%, 60% { clip-path: inset(0 0 0 calc(100% - 44px)); -webkit-clip-path: inset(0 0 0 calc(100% - 44px)); }
+}
+
+/* Reduced motion: the row still follows the finger (that's direct manipulation), but
+   nothing flies out, springs or scales; a committed swipe is a quick fade instead. The
+   global rule in a11y.css turns transitions off, so this one has to be more specific. */
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row.rm-fade { transition: opacity .12s linear !important; }
+  .swipe-row.armed .swipe-bg .sw-ic { transform: none; }
+}

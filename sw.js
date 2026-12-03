@@ -7,8 +7,8 @@
 // Filled in by `npm run assets` (the files in assets/, each with its hash). VERSION is never
 // read: it changes whenever an asset does, so the browser sees a new worker and installs it.
 // eslint-disable-next-line no-unused-vars
-const VERSION = '49ccc662';
-const ASSETS = ["assets/app.css?v=1991c7d6f8","assets/app.js?v=ec050f9574","assets/firebase.js?v=ad84fd02e0","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+const VERSION = '2875b345';
+const ASSETS = ["assets/app.css?v=6e6a506d40","assets/app.js?v=7caf91df0e","assets/firebase.js?v=ad84fd02e0","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
 
 // Kept by hand, not by the build: the app icon, favicons and manifest, which have fixed names
 // (iOS and installed apps ask for them by name). They are saved again on every install, and
