@@ -2,6 +2,7 @@
 import { doc, setDoc } from '../firebase.js';
 import { S } from './state.js';
 import { appId } from './config.js';
+import { trackWrite } from './db.js';
 import { $, CHECK_SVG } from './dom.js';
 
 /* ------------------------------------------------------------------ *
@@ -45,16 +46,14 @@ function todoState(i) {
   return doneCount > 0 ? 'partial' : '';
 }
 
-async function saveTodos() {
+function saveTodos() {
   clearTimeout(todoSaveTimer);
   const payload = JSON.stringify(S.todos);
   S.todoLastSaved = payload;
   if (!S.userId || !S.db) return;
-  try {
-    await setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/data/todos`), { items: S.todos });
-  } catch (e) {
-    console.error("Error saving to-dos:", e);
-  }
+  // "Try again" sends the list as it is then, not as it was.
+  trackWrite(() => setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/data/todos`), { items: S.todos }),
+             { label: 'todos' });
 }
 function queueSaveTodos() {
   clearTimeout(todoSaveTimer);

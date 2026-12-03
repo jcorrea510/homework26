@@ -54,7 +54,19 @@ settles after that, like Firestore's latency compensation. Auth state is reporte
 From a test, `app.fake` (`window.__firebaseFake`) gives `docs`, `get(path)`, `list(collection)`,
 `put(path, data, { merge })` (a change from another device: fires listeners), `signIn(user)`,
 `signOut()`, `writes` (every write the app made, in order) and `failWrites = true` (writes
-reject). If the app starts using another Firebase function, add it to both `src/firebase.js`
+reject; a string such as `'permission-denied'` sets the error code).
+
+Offline: `goOffline()` (navigator.onLine false, an `offline` event, snapshots `fromCache`,
+writes applied locally but their promises pending in `fake.pending`) and `goOnline()` (the queue
+reaches the "server", promises resolve, an `online` event). `latency = ms` slows online writes'
+confirmation. Seed `{ offline: true }` to open offline, plus `emptyCache: true` for a device whose
+Firestore cache never held anything. Snapshots carry `metadata` and collections `docChanges()`;
+`onSnapshot(ref, { includeMetadataChanges: true }, next)` also gets sync-state-only snapshots.
+`fake.firestoreSettings` is what the app passed to `initializeFirestore`. `startApp({ setup })`
+runs `setup(window)` before the app starts (e.g. `window.indexedDB = {}`).
+- `offline.test.mjs`: the sync pill, writes that never wait for the server, error toasts,
+  an offline open (with and without a cache), toast limits, and the service worker's offline
+  cold open (sw.js run in a bare context with fake caches). If the app starts using another Firebase function, add it to both `src/firebase.js`
 and the fake.
 
 ## Demo mode: `/demo.html` and `/dev/frames.html`

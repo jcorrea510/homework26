@@ -158,7 +158,7 @@ export function calendarRow(t) {
 /** Deletes immediately, but keeps a copy around so the toast can put it back. */
 async function deleteWithUndo(task) {
   const snapshot = { ...task };
-  await deleteTaskFromDb(task.id);
+  deleteTaskFromDb(task.id);
   showToast(`Deleted "${task.name}".`, 'Undo', () => addTaskToDb(snapshot));
 }
 

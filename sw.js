@@ -7,14 +7,14 @@
 // Filled in by `npm run assets` (the files in assets/, each with its hash). VERSION is never
 // read: it changes whenever an asset does, so the browser sees a new worker and installs it.
 // eslint-disable-next-line no-unused-vars
-const VERSION = '8c804ed0';
-const ASSETS = ["assets/app.css?v=83d610316e","assets/app.js?v=383ba88efc","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+const VERSION = '49ccc662';
+const ASSETS = ["assets/app.css?v=1991c7d6f8","assets/app.js?v=ec050f9574","assets/firebase.js?v=ad84fd02e0","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
 
 // Kept by hand, not by the build: the app icon, favicons and manifest, which have fixed names
 // (iOS and installed apps ask for them by name). They are saved again on every install, and
 // `npm run assets` folds their contents into VERSION, so a new icon means a new worker.
 // Keep this a JSON-style list (double quotes): the build reads it.
-const STATIC = ["manifest.webmanifest","favicon.ico","icons/icon.svg","icons/favicon-32.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png"];
+const STATIC = ["manifest.webmanifest","favicon.ico","icons/icon.svg","icons/favicon-32.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];
 
 const SHELL = 'hh-shell';   // the page itself
 const FILES = 'hh-files';   // assets/name?v=hash: never change under the same name

@@ -1,10 +1,9 @@
 // The course editor: add, rename, recolour, reorder and remove courses.
-import { collection, doc, setDoc, writeBatch } from '../firebase.js';
+import { collection, doc, writeBatch } from '../firebase.js';
 import { S } from './state.js';
 import { PALETTE, appId } from './config.js';
-import { requireLogin } from './db.js';
+import { requireLogin, trackWrite } from './db.js';
 import { $, escapeHtml } from './dom.js';
-import { showMessage } from './modals.js';
 import { renderSchedule } from './schedule-view.js';
 import { colorFor } from './theme.js';
 import { renderTonight } from './tonight.js';
@@ -107,7 +106,7 @@ function renderCourseRows(focusLast = false) {
   }
 }
 
-async function saveCourses() {
+function saveCourses() {
   const names = courseDraft.map(c => c.name.trim()).filter(Boolean);
   const err = $('courses-error');
 
@@ -135,24 +134,18 @@ async function saveCourses() {
   buildCalendar();
   renderSchedule();
 
-  try {
-    await setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/data/settings`),
-                 { classes: names, courseColors }, { merge: true });
-
-    if (renames.length) {
-      const batch = writeBatch(S.db);
-      const tasksRef = collection(S.db, `artifacts/${appId}/users/${S.userId}/tasks`);
-      let moved = 0;
-      Object.values(S.tasksCache).forEach(t => {
-        const hit = renames.find(r => r.from === t.cls);
-        if (hit) { batch.set(doc(tasksRef, t.id), { cls: hit.to }, { merge: true }); moved++; }
-      });
-      if (moved) await batch.commit();
-    }
-  } catch (e) {
-    console.error("Error saving courses:", e);
-    showMessage("Couldn't save your courses. Check your connection and try again.");
-  }
+  // One batch, so the list and the renamed tasks land together (and "Try again" redoes both).
+  const tasksRef = collection(S.db, `artifacts/${appId}/users/${S.userId}/tasks`);
+  const moves = Object.values(S.tasksCache)
+    .map(t => ({ id: t.id, hit: renames.find(r => r.from === t.cls) }))
+    .filter(m => m.hit);
+  trackWrite(() => {
+    const batch = writeBatch(S.db);
+    batch.set(doc(S.db, `artifacts/${appId}/users/${S.userId}/data/settings`),
+              { classes: names, courseColors }, { merge: true });
+    moves.forEach(m => batch.set(doc(tasksRef, m.id), { cls: m.hit.to }, { merge: true }));
+    return batch.commit();
+  }, { label: 'courses' });
 }
 
 /** Runs once at startup, from main.js. */

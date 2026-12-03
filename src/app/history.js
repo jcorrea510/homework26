@@ -3,6 +3,7 @@ import { doc, setDoc } from '../firebase.js';
 import { S } from './state.js';
 import { appId } from './config.js';
 import { addDays, fmtMinutes, prettyDay, ymd } from './dates.js';
+import { trackWrite } from './db.js';
 import { $, escapeHtml } from './dom.js';
 import { colorFor } from './theme.js';
 
@@ -10,25 +11,23 @@ import { colorFor } from './theme.js';
  * History
  * ------------------------------------------------------------------ */
 
-export async function recordHistory(taskId, entry) {
+// History is a background record, so a failed write only logs (no error toast).
+export function recordHistory(taskId, entry) {
   if (!S.userId || !S.db) return;
   const key = ymd(new Date(entry.endedAt));
-  try {
-    await setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/history`, key),
-                 { entries: { [taskId]: entry } }, { merge: true });
-  } catch (e) { console.error("Error writing history:", e); }
+  trackWrite(() => setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/history`, key),
+                          { entries: { [taskId]: entry } }, { merge: true }), { label: 'history', quiet: true });
 }
 
-export async function removeHistory(taskId) {
+export function removeHistory(taskId) {
   if (!S.userId || !S.db) return;
   for (const [key, day] of Object.entries(S.historyCache)) {
     if (day.entries && day.entries[taskId]) {
       const entries = { ...day.entries };
       delete entries[taskId];
-      try {
-        // full write, since merge can't delete a key from a nested map
-        await setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/history`, key), { entries });
-      } catch (e) { console.error("Error updating history:", e); }
+      // full write, since merge can't delete a key from a nested map
+      trackWrite(() => setDoc(doc(S.db, `artifacts/${appId}/users/${S.userId}/history`, key), { entries }),
+                 { label: 'history', quiet: true });
       return;
     }
   }
