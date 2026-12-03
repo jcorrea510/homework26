@@ -11,8 +11,7 @@ import{collection as Wc,doc as Kc,writeBatch as Yc}from"./firebase.js?v=ad84fd02
       ${t.done?vt:""}
     </button>
     <span class="flex-1 min-w-0 text-sm cursor-grab ${t.done?"line-through":""}">
-      <span class="font-semibold" style="color:${S(t.cls)}">${b(t.cls)}</span>
-      <span class="ml-1.5">${b(t.name)}</span>
+      <span class="tonight-course font-semibold" style="color:${S(t.cls)}">${b(t.cls)}</span><span class="tonight-name">${b(t.name)}</span>
     </span>
     ${n!=null?`<span class="text-xs shrink-0 countdown" style="color:${n>e?"var(--warn)":"var(--muted)"}">${e}&rarr;${n} min</span>`:`<span class="stepper flex items-center shrink-0 rounded-md" style="border:1px solid var(--line)">
            <button class="t-minus px-1 py-1" title="Less time">${$t}</button>

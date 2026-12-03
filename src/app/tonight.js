@@ -35,8 +35,7 @@ function tonightRow(t) {
       ${t.done ? CHECK_SVG : ''}
     </button>
     <span class="flex-1 min-w-0 text-sm cursor-grab ${t.done ? 'line-through' : ''}">
-      <span class="font-semibold" style="color:${colorFor(t.cls)}">${escapeHtml(t.cls)}</span>
-      <span class="ml-1.5">${escapeHtml(t.name)}</span>
+      <span class="tonight-course font-semibold" style="color:${colorFor(t.cls)}">${escapeHtml(t.cls)}</span><span class="tonight-name">${escapeHtml(t.name)}</span>
     </span>
     ${took != null
       ? `<span class="text-xs shrink-0 countdown" style="color:${took > planned ? 'var(--warn)' : 'var(--muted)'}">${planned}&rarr;${took} min</span>`

@@ -197,3 +197,9 @@ body.dragging-todo { user-select: none; }
   .up-add { height: 36px; }
   .up-add::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: var(--hit); transform: translateY(-50%); }
 }
+
+/* Tonight rows: course then name on one line; on phones the course sits above the name,
+   so a long name wraps under itself rather than under the course. */
+.tonight-name { margin-left: .375rem; }
+body.compact .tonight-course { display: block; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+body.compact .tonight-name { margin-left: 0; }

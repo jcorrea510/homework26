@@ -11,8 +11,7 @@ var As="America/New_York",fn=Object.freeze([1,2,3,5,10,15]),pn=Object.freeze([5,
       ${e.done?Ne:""}
     </button>
     <span class="flex-1 min-w-0 text-sm cursor-grab ${e.done?"line-through":""}">
-      <span class="font-semibold" style="color:${C(e.cls)}">${v(e.cls)}</span>
-      <span class="ml-1.5">${v(e.name)}</span>
+      <span class="tonight-course font-semibold" style="color:${C(e.cls)}">${v(e.cls)}</span><span class="tonight-name">${v(e.name)}</span>
     </span>
     ${n!=null?`<span class="text-xs shrink-0 countdown" style="color:${n>t?"var(--warn)":"var(--muted)"}">${t}&rarr;${n} min</span>`:`<span class="stepper flex items-center shrink-0 rounded-md" style="border:1px solid var(--line)">
            <button class="t-minus px-1 py-1" title="Less time">${Be}</button>
