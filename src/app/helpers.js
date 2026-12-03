@@ -1,6 +1,11 @@
 // Small helpers that read app state: tonight's tasks, how long a task took,
-// and how long a new task should be. api/_schedule.js mirrors stepMinutes.
+// and how long a new task should be. tonightTasks and stepMinutes come from
+// shared/schedule.js, the same rules the api/ functions use.
 import { S } from './state.js';
+import { tonightTasks as tonightFrom } from '../../shared/schedule.js';
+
+/** Steps by 5, but by 1 below five so short tasks are reachable. */
+export { stepMinutes } from '../../shared/schedule.js';
 
 /** Minutes to give a brand new task in this course. */
 export function suggestMinutes(cls) {
@@ -21,13 +26,6 @@ export function suggestMinutes(cls) {
   return S.settings.defaultMinutes;
 }
 
-/** Steps by 5, but by 1 below five so short tasks are reachable. */
-export function stepMinutes(value, dir) {
-  const v = Math.max(1, Number(value) || 1);
-  if (dir < 0) return v > 5 ? Math.max(5, v - 5) : Math.max(1, v - 1);
-  return v < 5 ? v + 1 : Math.min(600, v + 5);
-}
-
 /** Minutes a finished task actually took, from the live schedule or from history. */
 export function actualMinutes(taskId) {
   const c = S.scheduleMeta.completions?.[taskId];
@@ -37,8 +35,7 @@ export function actualMinutes(taskId) {
   return null;
 }
 
+/** Tonight's list in its order. */
 export function tonightTasks() {
-  return Object.values(S.tasksCache)
-    .filter(t => t.isTonight)
-    .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  return tonightFrom(Object.values(S.tasksCache));
 }

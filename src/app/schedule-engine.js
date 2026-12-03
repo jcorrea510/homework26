@@ -1,7 +1,15 @@
-// Works out tonight's schedule from the task list.
-// api/_schedule.js mirrors these rules on the server; change both together.
+// Tonight's schedule and its notifications, worked out from the app's state.
+// The rules themselves live in shared/schedule.js, the one copy the app and the
+// api/ functions both use (esbuild bundles it into assets/app.js), so the
+// Lock Screen's Done / +5 min and the server's notifications match the app
+// exactly. This module only passes the app's state in.
 import { S } from './state.js';
-import { tonightTasks } from './helpers.js';
+import {
+  computeSchedule as computeFrom, localTz, normalizeNotify,
+  planLive as planLiveFrom, planPushItems as planPushFrom,
+} from '../../shared/schedule.js';
+
+export { BREAK_MINUTES, NOTIFY_DEFAULTS, WARN_MINUTES, localTz, normalizeNotify } from '../../shared/schedule.js';
 
 /* ------------------------------------------------------------------ *
  * Schedule engine
@@ -13,41 +21,25 @@ import { tonightTasks } from './helpers.js';
  * ------------------------------------------------------------------ */
 
 export function computeSchedule(now = Date.now()) {
-  const tasks = tonightTasks();
-  const anchor = S.scheduleMeta.startAt;
-  if (anchor == null) return { started: false, rows: [], active: null, finishAt: null };
+  return computeFrom(Object.values(S.tasksCache), S.scheduleMeta, S.settings.defaultMinutes, now);
+}
 
-  // Live break time pushes the current task's start forward at the same rate
-  // as the clock, so the countdown holds steady while you're away.
-  const shift = (S.scheduleMeta.shiftMs || 0) +
-    (S.scheduleMeta.breakStartedAt ? now - S.scheduleMeta.breakStartedAt : 0);
+/** The account's notification settings, complete and checked (settings.notify may be missing or partial). */
+export function currentNotify() {
+  return normalizeNotify(S.settings.notify);
+}
 
-  const rows = [];
-  let cursor = anchor;
-  let active = null;
+/**
+ * The notifications for the schedule as it stands, worded in this device's
+ * time zone and following the account's settings. Make the list when the
+ * schedule or the settings change, not on every tick: anything less than
+ * 30 seconds away is left out (see planPushItems in shared/schedule.js).
+ */
+export function planPushItems(info, now = Date.now()) {
+  return planPushFrom(info, S.scheduleMeta, now, localTz(), currentNotify());
+}
 
-  for (const t of tasks) {
-    const dur = Math.max(1, Number(t.time) || S.settings.defaultMinutes) * 60000;
-
-    if (t.done) {
-      const c = S.scheduleMeta.completions?.[t.id] || {};
-      const start = c.startedAt ?? cursor;
-      const end = c.endedAt ?? (start + dur);
-      rows.push({ task: t, start, end, state: 'done' });
-      cursor = Math.max(cursor, end);
-    } else if (!active) {
-      const start = cursor + shift;
-      const end = start + dur;
-      const row = { task: t, start, end, state: 'active' };
-      rows.push(row);
-      active = row;
-      cursor = end;
-    } else {
-      const end = cursor + dur;
-      rows.push({ task: t, start: cursor, end, state: 'upcoming' });
-      cursor = end;
-    }
-  }
-
-  return { started: true, rows, active, finishAt: rows.length ? cursor : null };
+/** The Lock Screen card's plan. colors: { [taskId]: '#rrggbb' }. */
+export function planLive(info, colors) {
+  return planLiveFrom(info, S.scheduleMeta, { tz: localTz(), colors });
 }

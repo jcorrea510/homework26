@@ -1,11 +1,11 @@
-// Renders the schedule, updates its clocks every second, and sends in-app notifications.
+// Renders the schedule and updates its clocks every second (notifications.js handles notifications).
 import { S } from './state.js';
 import { DEFAULT_MINUTES } from './config.js';
 import { fmtClock, fmtDur, fmtMinutes } from './dates.js';
 import { $, CARET_DOWN, CARET_UP, CHECK_SVG, escapeHtml } from './dom.js';
 import { paintFocus } from './focus.js';
 import { nextTaskSeconds, startLockTimer } from './lock-timer.js';
-import { notify, syncPushPlan } from './notifications.js';
+import { syncPushPlan } from './notifications.js';
 import { addTimeWithUndo, setTaskDone, setTaskDoneWithUndo, stepTask } from './schedule-actions.js';
 import { computeSchedule } from './schedule-engine.js';
 import { playChime } from './sound.js';
@@ -20,41 +20,6 @@ const scheduleList = $('schedule-list');
 
 let scheduleRefs = [];
 let chimedFor = null;
-
-// Which schedule notifications have gone out, kept across reloads so
-// reopening the app doesn't repeat one. Values: 'waiting' (seen before its
-// start time) or 'sent'.
-let notifyLog = {};
-function markNotify(key, value) {
-  notifyLog[key] = value;
-  const keys = Object.keys(notifyLog);
-  if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(k => delete notifyLog[k]);
-  try { localStorage.setItem('hh-notify-log', JSON.stringify(notifyLog)); } catch (e) { /* private mode */ }
-}
-
-// Timers stall while the app is in the background, so allow a little slack
-// before a notification counts as too stale to send.
-const NOTIFY_GRACE_MS = 2 * 60000;
-
-function checkScheduleNotifications(active, now) {
-  const name = active.task.name || 'your task';
-
-  // Start: only when the start time was still ahead of us at some point,
-  // so pressing Start for "now" doesn't immediately ping you.
-  const startKey = `start|${active.task.id}|${active.start}`;
-  if (now < active.start) {
-    if (!notifyLog[startKey]) markNotify(startKey, 'waiting');
-  } else if (notifyLog[startKey] === 'waiting' && now - active.start < NOTIFY_GRACE_MS) {
-    markNotify(startKey, 'sent');
-    notify('Time to start', `Start ${name} \u2014 done by ${fmtClock(active.end)}.`, 'hh-schedule');
-  }
-
-  const endKey = `end|${active.task.id}|${active.end}`;
-  if (now >= active.end && now - active.end < NOTIFY_GRACE_MS && !notifyLog[endKey]) {
-    markNotify(endKey, 'sent');
-    notify("Time's up", `You should be done with ${name}.`, 'hh-schedule');
-  }
-}
 
 // Schedule rows the user has tapped open (Done and time controls showing)
 const expandedRows = new Set();
@@ -254,7 +219,7 @@ function paintScheduleTimes(info, now) {
     ref.fill.style.width = `${pending ? 0 : Math.min(100, ((now - row.start) / total) * 100)}%`;
   });
 
-  syncPushPlan(info, now);
+  syncPushPlan(info, now);   // the server's notifications, and the in-app ones when push is off
   $('stop-schedule').classList.toggle('hidden', !info.started);
   $('focus-enter').classList.toggle('hidden', !info.started || !info.active);
   paintFocus(info, now);
@@ -272,7 +237,6 @@ function paintScheduleTimes(info, now) {
       chimedFor = key;
       if (S.settings.chime) playChime();
     }
-    if (!S.scheduleMeta.breakStartedAt && !S.pushReady) checkScheduleNotifications(info.active, now);
   } else {
     $('finish-label').textContent = (info.started && info.rows.length) ? 'All finished' : '';
     document.title = 'Homework Hub';
@@ -294,7 +258,5 @@ function paintBreakControls(now) {
   }
 }
 
-/** Runs once at startup, from main.js. */
-export function initScheduleView() {
-  try { notifyLog = JSON.parse(localStorage.getItem('hh-notify-log') || '{}') || {}; } catch (e) { /* private mode or bad data: start empty */ }
-}
+/** Runs once at startup, from main.js. (The in-app notifications moved to notifications.js.) */
+export function initScheduleView() {}

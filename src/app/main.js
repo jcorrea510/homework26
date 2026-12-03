@@ -17,6 +17,7 @@ import { activeTaskSeconds, nextTaskSeconds, startLockTimer } from './lock-timer
 import { confirmAction } from './modals.js';
 import { mediaCommand, mediaSeek, mountedKey, parseMedia, renderMusicPanel, updateMiniPlayer } from './music.js';
 import { askForNotifications, initNotifications, liveApi, paintLiveSetting } from './notifications.js';
+import { initNotifySettings } from './notify-settings.js';
 import { renderCmdPreview, runCommand } from './quick-add.js';
 import { maybeRollover } from './rollover.js';
 import { setTaskDone, startSchedule, stepTask, stopSchedule, toggleBreak } from './schedule-actions.js';
@@ -86,6 +87,7 @@ $('stop-schedule').onclick = stopSchedule;
 $('break-btn').onclick = toggleBreak;
 
 initInstall();         // install prompt and button
+initNotifySettings();  // Settings › Notifications
 
 /* ------------------------------------------------------------------ *
  * Sidebar, settings and focus wiring

@@ -7,6 +7,11 @@
   store, adds a task through the Add box and the quick-task box, checks a task off, starts the
   schedule, uses the phone layout, and signs out. Every test also fails on any uncaught error or
   `console.error` from the page.
+- `notify.test.mjs`: Settings › Notifications and the push plan, with web push faked (a
+  `setup` hook swaps in `Notification`, `PushManager` and a service worker) and a movable
+  `Date.now`: the section renders, a change saves the whole `notify` object, the plan isn't
+  re-sent as time passes but is when its inputs change or the app is back online, turning a
+  device off sticks across launches, and the in-app fallback follows the settings.
 - `build.test.mjs`: the committed build hangs together (stamps in `index.html` and `sw.js`
   match the files in `assets/`, `app.js` imports the `firebase.js` the page preloads). If it
   fails, run `npm run assets` and commit the result.
@@ -23,6 +28,7 @@ const app = await startApp({
   width: 390,                                 // optional; 640 or less is the phone layout
   storage: { 'hh-theme': 'paper' },           // optional localStorage before start
   fetch: async (url, init) => null,           // optional answers for api/ calls (null = 404)
+  setup: (window) => {},                       // optional: replace a browser stub before the app runs
 });
 await app.until(() => app.$('tonight-list').children.length === 2, { what: 'tonight' });
 app.click(el); app.type(input, 'text'); app.key(input, 'Enter');

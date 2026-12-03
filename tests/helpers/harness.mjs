@@ -45,7 +45,8 @@ export function pageHtml(file = at('index.html')) {
  *   css      put assets/app.css into the page (default true), so getComputedStyle sees
  *            the theme variables the way a browser would; jsdom doesn't fetch <link>s
  *   url      the page's address (default https://homework.test/), e.g. to pass ?query options
- *   setup    (window) => void, run after the browser stubs and before the app starts
+ *   setup    (window) => void, run after the browser stubs and before the app starts, to
+ *            replace one (say, Notification and push for the notification tests)
  */
 export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, fetch, html = pageHtml(), css = true, url = 'https://homework.test/', setup } = {}) {
   const errors = [];
