@@ -3,7 +3,8 @@
    Same values as the shared .set-* components; each token has a fallback. */
 .nset { display: block; }
 .nset .set-group { margin-top: var(--sp-6, 24px); }
-.nset > .set-group:first-child { margin-top: 0; }
+.nset > .set-group:first-child { margin-top: var(--sp-6, 24px); }   /* the slot sits between other groups */
+.nset:first-child > .set-group:first-child { margin-top: 0; }
 .nset .set-head {
   font-size: var(--fs-footnote, 13px); line-height: var(--lh-footnote, 18px); font-weight: var(--fw-semibold, 600);
   color: var(--muted); padding: 0 var(--sp-4, 16px) var(--sp-2, 8px); margin: 0;
