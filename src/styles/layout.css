@@ -170,7 +170,7 @@ body.compact #focus-done { grid-column: 1 / -1; }
 /* ------------------------------------------------------------------ *
  * Week planner: day cards, course groups, assignment rows, "+ Add"
  * ------------------------------------------------------------------ */
-.day-card { padding: var(--sp-4); display: flex; flex-direction: column; }
+.day-card { padding: var(--sp-3); display: flex; flex-direction: column; }
 .day-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .day-name { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-bold); }
 .day-date { font-size: var(--fs-footnote); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -180,13 +180,14 @@ body.compact #focus-done { grid-column: 1 / -1; }
 /* Each class is its own box: a tint of the class colour, a hairline, and a colour stripe on the left */
 .course-group {
   --course: var(--muted);
-  padding: var(--sp-2); border-radius: var(--r-sm);
+  padding: 6px; border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--course) 7%, var(--panel-2));
   border: 1px solid color-mix(in srgb, var(--course) 22%, var(--line));
   border-left: 3px solid var(--course);
 }
 .course-group .course-label { padding: 0 var(--sp-1); }
 .course-group .plan-row { background: var(--panel); border: 1px solid var(--line); }
+.course-group .plan-main { gap: 6px; padding-left: 6px; padding-right: 4px; }
 .plan-list { display: flex; flex-direction: column; gap: var(--sp-1); }
 .plan-list:empty { display: none; }
 .day-add { display: flex; gap: 6px; margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
@@ -200,7 +201,7 @@ body.pinned #calendar-grid.week-grid { grid-template-columns: repeat(3, minmax(0
 .plan-row { background: var(--panel-2); border-radius: var(--r-sm); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 @media (hover: hover) { .plan-row:hover { background: color-mix(in srgb, var(--panel-2) 88%, var(--text)); } }
 .plan-main { display: flex; align-items: center; gap: var(--sp-2); padding: 6px var(--sp-2); min-height: 32px; }
-.plan-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-title { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
 .plan-done.check-circle { width: 18px; height: 18px; }
 .plan-done.check-circle svg { width: 12px; height: 12px; }
 .plan-tonight, .plan-del {
