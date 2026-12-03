@@ -6,10 +6,12 @@
 //   src/firebase.js                        -> assets/firebase.js (Firebase, its own long-lived file)
 //   src/app/main.js and what it imports    -> assets/app.js      (the app, plus app.js.map)
 //   sortablejs, @fontsource-variable/inter -> assets/sortable.js, assets/inter.woff2
+//   src/demo/main-demo.js + index.html     -> assets/app-demo.js, demo.html (scripts/demo.mjs)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { build } from 'esbuild';
+import { demoBuildOptions, demoPageHtml } from './demo.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const at = (p) => root + p;
@@ -71,3 +73,11 @@ const statics = JSON.parse((sw.match(/const STATIC = (\[[^\]]*\]);/) || [])[1] |
 sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${createHash('sha256').update(urls.concat(statics).join()).digest('hex').slice(0, 8)}';`);
 writeFileSync(at('sw.js'), sw);
 console.log('assets:', urls.join('  '));
+
+// 6. The demo page (scripts/demo.mjs): the app on in-memory sample data, for looking at the
+//    live site without signing in. Built last and kept out of sw.js's ASSETS, so the real
+//    app's files and its offline copy are exactly what they'd be without it.
+await build({ ...demoBuildOptions(), format: 'esm', minify: true, outfile: at('assets/app-demo.js') });
+const demoUrl = `assets/app-demo.js?v=${hash('app-demo.js')}`;
+writeFileSync(at('demo.html'), demoPageHtml(html, { script: demoUrl }));
+console.log('demo:', demoUrl);

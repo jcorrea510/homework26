@@ -28,9 +28,10 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
 - `npm run assets` rebuilds `assets/`: `app.css` (app styles + Tailwind
   classes found in `index.html` and `src/app/**/*.js`), `app.js` (+ `app.js.map`),
   `firebase.js`, `sortable.js`, `inter.woff2`, and stamps each file's hash (`?v=`) into
-  `index.html` and `sw.js`. **After any change under `src/`, or to Tailwind classes in
-  `index.html`, run it and commit `assets/`, `index.html` and `sw.js` together.** A Tailwind
-  class that isn't in `assets/app.css` silently does nothing.
+  `index.html` and `sw.js`. It also makes the demo page (`assets/app-demo.js` and `demo.html`,
+  generated from `index.html`; see `tests/README.md`). **After any change under `src/`, or to
+  `index.html`, run it and commit `assets/`, `index.html`, `demo.html` and `sw.js` together.**
+  A Tailwind class that isn't in `assets/app.css` silently does nothing.
 - `npm run lint`: ESLint. Its `no-undef` catches a name a module uses without importing it.
 - `npm test`: `tests/smoke.test.mjs` runs the real app in jsdom against a fake Firebase, and
   `tests/build.test.mjs` checks the committed `assets/` match their stamps. See `tests/README.md`.

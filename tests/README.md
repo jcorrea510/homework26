@@ -56,3 +56,53 @@ From a test, `app.fake` (`window.__firebaseFake`) gives `docs`, `get(path)`, `li
 `signOut()`, `writes` (every write the app made, in order) and `failWrites = true` (writes
 reject). If the app starts using another Firebase function, add it to both `src/firebase.js`
 and the fake.
+
+## Demo mode: `/demo.html` and `/dev/frames.html`
+
+For looking at the deployed app without signing in (for example from a remote browser).
+
+**`/demo.html`** is the real app (same markup, same `src/app` code) on a made-up evening of
+sample data. `npm run assets` builds it: `scripts/demo.mjs` bundles `src/demo/main-demo.js`
+into `assets/app-demo.js` with `src/firebase.js` swapped for `src/demo/firebase-demo.js` (an
+in-memory Firestore and Auth filled by `src/demo/seed.js`), and writes `demo.html` from the
+stamped `index.html`. In the demo:
+
+- Nothing reaches Firebase (its code isn't in the bundle) or the app's server: `fetch` to
+  `api/` gets canned answers (PushWard shows as not connected). Changes work, but only in
+  memory; a reload starts from the sample again.
+- `localStorage`, `navigator.serviceWorker` and `navigator.onLine` in the app code are
+  rewritten at build time to the demo's own stand-ins, so the demo never reads or changes the
+  real app's saved theme, last-known data or notification log in the same browser, and never
+  installs or talks to the service worker. `sw.js` also leaves `assets/app-demo.js` out of
+  its cache, and its `ASSETS` list is the real app's files only.
+- It can't be installed (no manifest or Home Screen icons), is marked `noindex` (also by
+  `vercel.json`), and shows a small "Demo — sample data" badge in the top-left corner.
+- `window.hhDemo` in the console: `store` (the documents and every write), `storage`,
+  `setOnline(true | false)` and `reset()`.
+
+Options, as query parameters:
+
+| Parameter | Values |
+|---|---|
+| `state` | `evening` (default: schedule running, one task done, one in progress), `planning` (list filled in, not started), `break`, `focus` (opens in focus mode), `finished` (everything checked off), `empty` (signed in, nothing added), `signed-out` (any email and password then sign in to the sample), `loading` (waits for data that never comes), `offline` (changes show at once but their writes wait until `hhDemo.setOnline(true)`) |
+| `theme` | `midnight`, `ocean`, `forest`, `plum`, `daylight`, `paper` |
+| `now` | `HH:MM` to set the clock (default `19:40`, so it looks like an evening wherever the browser is); `real` for the device's clock. It keeps ticking from there. |
+| `date` | `YYYY-MM-DD` to set the day too (try a Friday or a weekend for the week planner) |
+| `badge` | `0` hides the badge, for clean screenshots |
+
+For example `/demo.html?state=focus&theme=paper&now=21:05&badge=0`.
+
+**`/dev/frames.html`** shows the demo in iframes at iPhone 15 (393×852), iPhone SE
+(375×667) and iPad Air 11" portrait (820×1180, scaled down to fit), with pickers for the
+theme, state, clock and day; the address keeps the choices. For one clean frame in a narrow
+window, `?w=393&h=852&q=<the demo's query, URL-encoded>` (or `?device=iphone15|se|ipad&q=...`)
+draws a single frame at exactly that size in the top-left corner with nothing else on the
+page; add `&fit=1` to scale it down to the window. Each frame's "Open alone" link goes there.
+An iframe has no notch or home indicator, so the safe-area insets are 0 there; check those
+on a real iPhone.
+
+`tests/demo.test.mjs` builds the demo bundle the same way, boots it in jsdom in each state,
+and checks it renders the sample, makes no network calls, leaves the real app's localStorage
+exactly as it was, and that `src/demo/firebase-demo.js` has every export `src/firebase.js`
+has. **If you export something new from `src/firebase.js`, add it to `firebase-demo.js` too**
+(the build fails otherwise).

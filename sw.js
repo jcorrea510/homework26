@@ -58,8 +58,8 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate' && (path === base || path === base + 'index.html')) {
     e.respondWith(openPage(e));
-  } else if (path.startsWith(base + 'assets/') && url.search) {
-    e.respondWith(cachedFile(req));
+  } else if (path.startsWith(base + 'assets/') && url.search && !path.startsWith(base + 'assets/app-demo')) {
+    e.respondWith(cachedFile(req));   // (the demo page's bundle stays out of the app's cache)
   } else if (STATIC.some(f => path === base + f)) {
     e.respondWith(staticFile(e, url.origin + path));
   }

@@ -44,8 +44,9 @@ export function pageHtml(file = at('index.html')) {
  *   html     page source (default index.html)
  *   css      put assets/app.css into the page (default true), so getComputedStyle sees
  *            the theme variables the way a browser would; jsdom doesn't fetch <link>s
+ *   url      the page's address (default https://homework.test/), e.g. to pass ?query options
  */
-export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, fetch, html = pageHtml(), css = true } = {}) {
+export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, fetch, html = pageHtml(), css = true, url = 'https://homework.test/' } = {}) {
   const errors = [];
   const logs = [];
   const vc = new VirtualConsole();
@@ -62,7 +63,7 @@ export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, 
     markup = markup.replace(/<link rel="stylesheet" href="assets\/app\.css[^"]*">/, () => `<style>${sheet}</style>`);
   }
   const dom = new JSDOM(markup, {
-    url: 'https://homework.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc,
+    url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc,
   });
   const { window } = dom;
   installBrowserStubs(window, { width, fetch });

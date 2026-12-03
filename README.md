@@ -29,8 +29,13 @@ npm run lint         # ESLint
 npm test             # the app in jsdom with a fake Firebase, plus a check of assets/
 ```
 
-Commit `assets/`, `index.html` and `sw.js` together after `npm run assets`: Vercel serves
-the repo as it is, with no build step. CLAUDE.md says where each part of the app lives.
+Commit `assets/`, `index.html`, `demo.html` and `sw.js` together after `npm run assets`:
+Vercel serves the repo as it is, with no build step. CLAUDE.md says where each part of the app
+lives.
+
+To look at the app without signing in, open `/demo.html` (the real app on sample data that
+stays in memory) or `/dev/frames.html` (the demo at iPhone and iPad sizes). Both are described
+in `tests/README.md` under "Demo mode".
 
 ## How it works
 
