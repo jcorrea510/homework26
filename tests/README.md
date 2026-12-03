@@ -12,6 +12,9 @@
   `Date.now`: the section renders, a change saves the whole `notify` object, the plan isn't
   re-sent as time passes but is when its inputs change or the app is back online, turning a
   device off sticks across launches, and the in-app fallback follows the settings.
+- `menu.test.mjs`: the menu at phone and wide widths: the tab bar (Today, Upcoming, To-do, More,
+  +), the Add sheet, the sidebar's switcher and header buttons, pinning (1100px and up), the
+  layer order and what Escape closes, and that every Settings control still saves.
 - `build.test.mjs`: the committed build hangs together (stamps in `index.html` and `sw.js`
   match the files in `assets/`, `app.js` imports the `firebase.js` the page preloads). If it
   fails, run `npm run assets` and commit the result.

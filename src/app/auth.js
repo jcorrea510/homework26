@@ -3,7 +3,7 @@ import { collection, createUserWithEmailAndPassword, doc, onAuthStateChanged, on
 import { S } from './state.js';
 import { CLASSES, DEFAULT_SETTINGS, appId } from './config.js';
 import { $ } from './dom.js';
-import { closeHistory, openHistory, setPinned, syncPinButton } from './drawer.js';
+import { closeHistory, restorePinned } from './drawer.js';
 import { renderHistory } from './history.js';
 import { setLoginPrompt, trackQueuedWrites } from './db.js';
 import { confirmAction, showMessage } from './modals.js';
@@ -142,9 +142,8 @@ function attachListeners() {
       if (S.settingsCache[k] !== undefined && S.settingsCache[k] !== null) S.settings[k] = S.settingsCache[k];
     });
     syncDurationToggle();
-    syncPinButton();
     if (S.settings.theme !== before) applyTheme(S.settings.theme);
-    if (S.settings.pinned && !S.mobileMode) { openHistory('music'); setPinned(true); }
+    restorePinned();   // only pins (and opens the sidebar) the first time; narrow screens skip it
     S.classList = (Array.isArray(saved) && saved.length) ? saved.slice() : [...CLASSES];
     S.settingsLoaded = true;
     buildCalendar();

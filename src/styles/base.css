@@ -1,14 +1,5 @@
 /* Page basics: fonts and colours, the pinned sidebar, panels, fields, modals, bars, press feedback. */
 body { transition: background-color .25s ease, color .25s ease, padding-right .26s ease; }
-:root { --drawer-w: 380px; }
-
-/* Pinned: the page gives up the space instead of being covered. */
-body.pinned { padding-right: var(--drawer-w); }
-body.pinned #history-drawer { transform: none; box-shadow: none; }
-body.pinned #history-scrim, body.pinned #history-tab { display: none; }
-body.pinned #toast-wrap { right: calc(var(--drawer-w) + 1rem); }
-body.pinned #focus-overlay { right: var(--drawer-w); }
-body.compact.pinned { padding-right: 0; }
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   background: var(--bg);

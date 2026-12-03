@@ -107,9 +107,9 @@ const savedNotify = app => { const n = app.fake.get(`${U}/data/settings`).notify
 test('Settings shows the section, and turning push on sends tonight\'s plan once', async () => {
   const push = fakePush(), server = fakeServer();
   await withApp({ seed: seed(), fetch: server.fetch, setup: push.setup }, async (app) => {
-    // Without the menu's slot the section goes at the top of the Settings panel
-    const slot = await app.until(() => app.$('settings-notifications'), { what: 'the section' });
-    assert.equal(slot.parentElement.dataset.panel, 'settings');
+    // The section renders into its slot in the Settings panel
+    const slot = await app.until(() => app.$('settings-notifications')?.querySelector('#set-notify') && app.$('settings-notifications'), { what: 'the section' });
+    assert.ok(slot.closest('[data-panel="settings"]'), 'inside the Settings panel');
     await app.until(() => status(app) === 'On for this device', { what: 'push on' });
     assert.ok(checked(app, 'set-notify'));
     assert.equal(app.$('notify-test').hidden, false);

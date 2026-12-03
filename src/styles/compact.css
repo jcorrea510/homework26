@@ -2,5 +2,3 @@
 /* Phone layout */
 body.compact .panel { padding: .85rem !important; border-radius: 14px; }
 body.compact h1 { font-size: 1.5rem; }
-body.compact #history-drawer { width: 100%; max-width: 100%; }
-body.compact #history-tab { top: auto; bottom: 5rem; }

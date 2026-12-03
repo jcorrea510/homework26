@@ -5,28 +5,28 @@ import { S } from './state.js';
 import { ambMode, startAmbient, stopAmbient } from './ambient.js';
 import { initAuth } from './auth.js';
 import { DEFAULT_SETTINGS, THEMES, appId } from './config.js';
-import { openCourseEditor, wireCourseEditor } from './courses.js';
+import { wireCourseEditor } from './courses.js';
 import { addDays, defaultWeekStart } from './dates.js';
 import { initFirebase, requireLogin, saveScheduleMeta, saveSettings, trackWrite } from './db.js';
 import { $, isNarrow } from './dom.js';
-import { MORE_TABS, closeHistory, currentDrawerTab, openHistory, setMenuExpanded, setPinned, showDrawerTab, syncPinButton } from './drawer.js';
-import { enterFocus, exitFocus, focusOn } from './focus.js';
-import { stepMinutes, tonightTasks } from './helpers.js';
+import { closeHistory, initDrawer, syncDrawerLayout } from './drawer.js';
+import { enterFocus, exitFocus } from './focus.js';
+import { tonightTasks } from './helpers.js';
 import { initInstall } from './install.js';
 import { activeTaskSeconds, nextTaskSeconds, startLockTimer } from './lock-timer.js';
 import { confirmAction } from './modals.js';
 import { mediaCommand, mediaSeek, mountedKey, parseMedia, renderMusicPanel, updateMiniPlayer } from './music.js';
-import { askForNotifications, initNotifications, liveApi, paintLiveSetting } from './notifications.js';
+import { askForNotifications, initNotifications } from './notifications.js';
 import { initNotifySettings } from './notify-settings.js';
 import { renderCmdPreview, runCommand } from './quick-add.js';
 import { maybeRollover } from './rollover.js';
 import { setTaskDone, startSchedule, stepTask, stopSchedule, toggleBreak } from './schedule-actions.js';
 import { computeSchedule } from './schedule-engine.js';
 import { initScheduleView, renderSchedule } from './schedule-view.js';
-import { renderSettingsPanel, syncDurationToggle, toggleSetting } from './settings-panel.js';
+import { initSettingsPanel, syncDurationToggle } from './settings-panel.js';
 import { restoreSnapshot } from './snapshot.js';
 import { initSyncStatus } from './sync-status.js';
-import { ensureAudio, initSound, playChime } from './sound.js';
+import { ensureAudio, initSound } from './sound.js';
 import { clearFinishedTodos } from './todo.js';
 import { renderTonight } from './tonight.js';
 import { addCustomTask, buildCalendar } from './week.js';
@@ -86,29 +86,15 @@ $('generate-schedule').onclick = () => {
 $('stop-schedule').onclick = stopSchedule;
 $('break-btn').onclick = toggleBreak;
 
-initInstall();         // install prompt and button
+initInstall();         // install prompt and the App group in Settings
 initNotifySettings();  // Settings › Notifications
 
 /* ------------------------------------------------------------------ *
- * Sidebar, settings and focus wiring
+ * Menu (tab bar, sidebar, Escape), settings and focus wiring
  * ------------------------------------------------------------------ */
 
-document.querySelectorAll('.drawer-tab').forEach(btn => {
-  btn.onclick = () => showDrawerTab(btn.dataset.tab);
-});
-$('tab-toggle').onclick = () => setMenuExpanded(!$('tabbar').classList.contains('expanded'));
-document.querySelectorAll('#tabbar [data-go]').forEach(btn => {
-  btn.onclick = () => {
-    const go = btn.dataset.go;
-    if (go === 'more') openHistory(MORE_TABS.includes(currentDrawerTab) ? currentDrawerTab : 'settings');
-    else openHistory(go);
-    setMenuExpanded(false);
-  };
-});
-// Tapping anywhere else folds the menu back up
-document.addEventListener('pointerdown', (e) => {
-  if ($('tabbar').classList.contains('expanded') && !$('tabbar').contains(e.target)) setMenuExpanded(false);
-});
+initDrawer();
+initSettingsPanel();
 
 // Large title: the small title appears in the top bar once it scrolls away.
 function paintTodayLabel() {
@@ -121,61 +107,11 @@ if ('IntersectionObserver' in window) {
     { rootMargin: '-60px 0px 0px 0px' }).observe($('large-title'));
 }
 
-$('set-smart').onclick = () => toggleSetting('smartDurations');
-$('set-chime').onclick = () => { toggleSetting('chime'); if (S.settings.chime) playChime(); };
-$('set-autoadd').onclick = () => toggleSetting('autoAdd');
-$('set-durations').onclick = () => toggleSetting('showDurations');
-$('set-locktimer').onclick = () => toggleSetting('lockTimer');
-$('live-save').onclick = async () => {
-  const key = $('live-key').value.trim();
-  if (!key) { paintLiveSetting('Paste your PushWard key first.'); return; }
-  if (!requireLogin('connect PushWard')) return;
-  paintLiveSetting('Checking the key with PushWard…');
-  try {
-    await liveApi('POST', { key });
-    $('live-key').value = '';
-    S.liveConnected = true; S.pushPlanSig = null;
-    paintLiveSetting('Connected. Press Test to see a card on your iPhone.');
-  } catch (e) { paintLiveSetting(e.message); }
-};
-$('live-key').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('live-save').click(); });
-$('live-test').onclick = async () => {
-  paintLiveSetting('Sending a test card…');
-  try { await liveApi('POST', { test: true }); paintLiveSetting('Sent. Check your Lock Screen; it ends itself in about a minute.'); }
-  catch (e) { paintLiveSetting(e.message); }
-};
-$('live-off').onclick = () => confirmAction('Disconnect PushWard? The Lock Screen card will stop.', 'Disconnect', async () => {
-  try { await liveApi('POST', { key: '' }); S.liveConnected = false; paintLiveSetting('Disconnected.'); }
-  catch (e) { paintLiveSetting(e.message); }
-});
-$('locktimer-test').onclick = () => startLockTimer(60, true);
-// Only iPhones and iPads have the Clock timer Live Activity
-if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)) {
-  $('locktimer-setting').classList.add('hidden');
-}
-$('set-focusmusic').onclick = () => toggleSetting('focusMusic');
-$('set-focusworked').onclick = () => toggleSetting('focusWorked');
-$('set-focusclock').onclick = () => toggleSetting('focusClock');
-document.querySelectorAll('[data-focussched]').forEach(btn => {
-  btn.onclick = () => {
-    saveSettings({ focusSchedule: btn.dataset.focussched });
-    renderSettingsPanel();
-    if (focusOn) renderSchedule();
-  };
-});
-
 $('todo-clear').onclick = clearFinishedTodos;
 
 $('cmd-input').addEventListener('input', renderCmdPreview);
 $('cmd-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') runCommand(); });
 $('cmd-run').onclick = runCommand;
-
-$('music-pin').onclick = () => setPinned(!S.settings.pinned);
-
-$('settings-courses').onclick = () => { if (!S.settings.pinned) closeHistory(); openCourseEditor(); };
-
-$('deflen-down').onclick = () => { saveSettings({ defaultMinutes: stepMinutes(S.settings.defaultMinutes, -1) }); renderSettingsPanel(); };
-$('deflen-up').onclick = () => { saveSettings({ defaultMinutes: stepMinutes(S.settings.defaultMinutes, 1) }); renderSettingsPanel(); };
 
 $('toggle-durations').onclick = () => {
   saveSettings({ showDurations: !S.settings.showDurations });
@@ -240,15 +176,6 @@ $('focus-plus').onclick = () => {
   if (active) stepTask(active.task.id, 1);
 };
 
-$('history-tab').onclick = () => openHistory();
-$('history-close').onclick = closeHistory;
-$('history-scrim').onclick = closeHistory;
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if ($('tabbar').classList.contains('expanded')) setMenuExpanded(false);
-  else if (focusOn) exitFocus(); else closeHistory();
-});
-
 // Phone layout is decided up front and re-decided if the window crosses 640px.
 document.body.classList.toggle('compact', S.mobileMode);
 let resizeTimer = null;
@@ -259,8 +186,7 @@ window.addEventListener('resize', () => {
     if (narrow === S.mobileMode) return;
     S.mobileMode = narrow;
     document.body.classList.toggle('compact', narrow);
-    if (narrow && S.settings.pinned) setPinned(false);
-    syncPinButton();
+    syncDrawerLayout();
     buildCalendar();
   }, 150);
 });
@@ -278,10 +204,8 @@ document.body.classList.add(`theme-${THEMES.some(t => t.id === bootTheme) ? boot
 S.themeIsLight = !!(THEMES.find(t => t.id === bootTheme) || {}).light;
 S.settings.theme = bootTheme;
 
-$('install-hint').textContent = "Your browser's menu has an Add to home screen option if no button appears here.";
 restoreSnapshot();
 syncDurationToggle();
-syncPinButton();
 
 buildCalendar();
 renderTonight();

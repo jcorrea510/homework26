@@ -23,7 +23,7 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Homework Hub demo</title>
-<link rel="modulepreload" href="assets/app-demo.js?v=624a1c6478">
+<link rel="modulepreload" href="assets/app-demo.js?v=5428d952d0">
 <meta name="theme-color" content="#5b8def" id="meta-theme-color">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Homework">
@@ -34,7 +34,7 @@
 <link rel="preload" href="assets/inter.woff2?v=3100e775e8" as="font" type="font/woff2" crossorigin>
 <script src="assets/sortable.js?v=8a9889aecc" defer></script>
 <!-- All styles: src/styles/*.css plus Tailwind, prebuilt by npm run assets. -->
-<link rel="stylesheet" href="assets/app.css?v=fb704a1f3a">
+<link rel="stylesheet" href="assets/app.css?v=4e22b50712">
 </head>
 <body class="min-h-screen">
 <script>
@@ -54,7 +54,8 @@
     <div id="topbar-title" aria-hidden="true">Homework Hub</div>
     <div class="topbar-actions">
       <span id="user-info" class="hidden"></span>
-      <button id="history-tab" class="icon-btn" aria-label="Open menu" title="Menu"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button id="topbar-add" class="topbar-add" aria-label="Add assignment" title="Add an assignment (N)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="topbar-add-label" aria-hidden="true">Add</span></button>
+      <button id="history-tab" class="icon-btn" aria-label="Open menu" title="Menu" aria-controls="history-drawer" aria-expanded="false"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
       <button id="auth-button" class="auth-btn">Loading…</button>
     </div>
   </div>
@@ -181,41 +182,68 @@
 
 <div id="toast-wrap"></div>
 
-<!-- Sidebar -->
-<!-- iPhone menu: one button that expands into the sections -->
+<!-- Menu. Phone: a floating tab bar (Today, Upcoming, To-do, More) and a round Add button.
+     iPad and laptop: the sidebar (drawer) below. src/app/drawer.js, styles in src/styles/menu.css. -->
 <nav id="tabbar" aria-label="Sections">
-  <div class="tab-items" id="tab-items">
-    <button data-go="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
-    <button data-go="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>To-do</span></button>
-    <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
-    <button data-go="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><span>More</span></button>
+  <div class="tab-capsule">
+    <button type="button" class="tab-item" data-go="today" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/></svg>
+      <span>Today</span>
+    </button>
+    <button type="button" class="tab-item" data-go="upcoming">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+      <span>Upcoming</span>
+    </button>
+    <button type="button" class="tab-item" data-go="todo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>
+      <span>To-do</span>
+    </button>
+    <button type="button" class="tab-item" data-go="more">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>
+      <span>More</span>
+    </button>
   </div>
-  <button id="tab-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="tab-items">
-    <svg class="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    <svg class="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  <button type="button" id="tab-add" class="tab-fab" aria-label="Add assignment">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
   </button>
 </nav>
-<div id="history-scrim" class="hidden"></div>
-<aside id="history-drawer" aria-label="Menu">
-  <div class="flex items-center justify-between px-5 pt-5 pb-3">
-    <h2 id="drawer-title" class="text-lg font-bold">History</h2>
-    <button id="history-close" aria-label="Close menu" class="round-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div id="history-scrim"></div>
+<aside id="history-drawer" aria-label="Menu" data-tab="upcoming">
+  <div class="sheet-nav">
+    <button type="button" id="sheet-back" class="sheet-text-btn sheet-back" hidden>
+      <svg viewBox="0 0 12 20" width="10" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2L2 10l8 8"/></svg>
+      <span id="sheet-back-label">Settings</span>
+    </button>
+    <button type="button" id="sheet-cancel" class="sheet-text-btn">Cancel</button>
+    <span id="sheet-nav-title" aria-hidden="true">New assignment</span>
+    <div class="sheet-nav-actions">
+      <button type="button" id="drawer-settings" class="sheet-icon-btn" aria-label="Settings" aria-pressed="false" title="Settings">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button type="button" id="drawer-pin" class="sheet-icon-btn" aria-label="Pin sidebar open" aria-pressed="false" title="Pin sidebar open" hidden>
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3.5 3.5v1.5h-11v-1.5L10 10z"/><path d="M12 15v6"/></svg>
+      </button>
+      <button type="button" id="history-close" class="sheet-icon-btn" aria-label="Close menu" title="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <button type="button" id="sheet-add" class="sheet-primary-btn">Add</button>
+    </div>
   </div>
-  <div id="drawer-seg" class="grid grid-cols-3 gap-1 mx-5 mb-4 p-1 rounded-xl" style="background:var(--panel-2)">
-    <button class="drawer-tab" data-tab="add">Add</button>
-    <button class="drawer-tab" data-tab="todo">To-do</button>
-    <button class="drawer-tab active" data-tab="history">History</button>
-    <button class="drawer-tab" data-tab="upcoming">Upcoming</button>
-    <button class="drawer-tab" data-tab="music">Music</button>
-    <button class="drawer-tab" data-tab="settings">Settings</button>
+  <h2 id="drawer-title" class="sheet-title">Upcoming</h2>
+  <div id="drawer-seg" class="segmented" role="tablist" aria-label="Menu sections">
+    <button type="button" class="drawer-tab" role="tab" id="dtab-todo" data-tab="todo" aria-controls="panel-todo" aria-selected="false">To-do</button>
+    <button type="button" class="drawer-tab active" role="tab" id="dtab-upcoming" data-tab="upcoming" aria-controls="panel-upcoming" aria-selected="true">Upcoming</button>
+    <button type="button" class="drawer-tab" role="tab" id="dtab-history" data-tab="history" aria-controls="panel-history" aria-selected="false">History</button>
+    <button type="button" class="drawer-tab" role="tab" id="dtab-music" data-tab="music" aria-controls="panel-music" aria-selected="false">Music</button>
+    <button type="button" class="drawer-tab" role="tab" id="dtab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false">Settings</button>
   </div>
 
-  <div class="flex-1 overflow-y-auto px-5 pb-8 relative">
+  <div id="drawer-scroll" class="flex-1 overflow-y-auto relative">
 
     <!-- Add -->
-    <div data-panel="add" class="panel-off">
+    <div data-panel="add" id="panel-add" class="panel-off">
       <p class="text-xs mb-2" style="color:var(--muted)">Type it the way you'd say it. Enter to run.</p>
-      <input id="cmd-input" class="field w-full px-3 py-2.5 text-sm" placeholder="worksheet due thursday 30min math" autocomplete="off">
+      <input id="cmd-input" class="field w-full px-3 py-2.5 text-sm" placeholder="worksheet due thursday 30min math" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="New assignment">
       <div id="cmd-slots" class="grid grid-cols-2 gap-2 mt-3">
         <div class="slot idle" data-slot="course">
           <div class="slot-label"><span class="slot-mark"></span>Course</div>
@@ -250,7 +278,7 @@
     </div>
 
     <!-- To-do -->
-    <div data-panel="todo" class="panel-off">
+    <div data-panel="todo" id="panel-todo" role="tabpanel" aria-labelledby="dtab-todo" class="panel-off">
       <p class="text-xs mb-3" style="color:var(--muted)">
         Enter for a new line, Tab to nest it under the one above, Shift+Tab to pull it back out.
       </p>
@@ -259,32 +287,28 @@
     </div>
 
     <!-- History -->
-    <div data-panel="history">
+    <div data-panel="history" id="panel-history" role="tabpanel" aria-labelledby="dtab-history" class="panel-off">
       <p id="history-total" class="text-xs mb-3" style="color:var(--muted)"></p>
       <div id="history-body" class="space-y-2"></div>
     </div>
 
     <!-- Upcoming -->
-    <div data-panel="upcoming" class="panel-off">
+    <div data-panel="upcoming" id="panel-upcoming" role="tabpanel" aria-labelledby="dtab-upcoming">
       <p class="text-xs mb-3" style="color:var(--muted)">Everything unfinished that isn't already on tonight's list.</p>
       <div id="upcoming-body" class="space-y-3"></div>
     </div>
 
     <!-- Music -->
-    <div data-panel="music" class="panel-off space-y-5">
+    <div data-panel="music" id="panel-music" role="tabpanel" aria-labelledby="dtab-music" class="panel-off space-y-5">
       <div>
         <h3 class="text-sm font-semibold mb-1">Your playlist</h3>
         <p class="text-xs mb-2" style="color:var(--muted)">Paste a YouTube or Spotify link and it stays here.</p>
         <div class="flex gap-2">
-          <input id="music-url" class="field flex-1 min-w-0 px-2 py-1.5 text-xs" placeholder="https://…">
+          <input id="music-url" class="field flex-1 min-w-0 px-2 py-1.5 text-xs" placeholder="https://…" aria-label="YouTube or Spotify link" inputmode="url" autocapitalize="off" spellcheck="false">
           <button id="music-save" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background:var(--accent);color:var(--on-accent)">Load</button>
         </div>
         <p id="music-error" class="text-xs mt-2" style="color:var(--danger)"></p>
-        <div class="flex gap-2 mt-3">
-          <button id="music-popout" class="hidden flex-1 px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Show player controls</button>
-          <button id="music-pin" class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Pin sidebar open</button>
-        </div>
-        <p id="pin-hint" class="text-xs mt-2" style="color:var(--muted)"></p>
+        <button id="music-popout" class="hidden w-full mt-3 px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Show player controls</button>
         <div id="music-frame" class="mt-3"></div>
       </div>
       <div style="border-top:1px solid var(--line)" class="pt-4">
@@ -298,157 +322,223 @@
       </div>
     </div>
 
-    <!-- Settings -->
-    <div data-panel="settings" class="panel-off space-y-5">
-      <div>
-        <h3 class="text-sm font-semibold mb-2">Theme</h3>
-        <div id="theme-grid" class="grid grid-cols-3 gap-2"></div>
-      </div>
+    <!-- Settings: grouped like iOS Settings. src/app/settings-panel.js -->
+    <div data-panel="settings" id="panel-settings" role="tabpanel" aria-labelledby="dtab-settings" class="panel-off">
+     <div id="settings-main">
 
-      <div style="border-top:1px solid var(--line)" class="pt-4 space-y-3">
-        <div class="flex items-center justify-between gap-3">
-          <div>
-            <div class="text-sm font-semibold">Default task length</div>
-            <div class="text-xs" style="color:var(--muted)">Used when a course has no history yet.</div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button id="deflen-down" class="w-7 h-7 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">&minus;</button>
-            <span id="deflen-value" class="w-12 text-center text-sm font-semibold countdown"></span>
-            <button id="deflen-up" class="w-7 h-7 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">+</button>
-          </div>
-        </div>
-
-        <button id="set-smart" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Learn from my times</span>
-            <span class="text-xs" style="color:var(--muted)">New tasks use your median for that course.</span>
-          </span>
-          <span class="switch" id="sw-smart"></span>
-        </button>
-
-        <button id="set-chime" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Chime when time's up</span>
-            <span class="text-xs" style="color:var(--muted)">Two soft notes on the active task.</span>
-          </span>
-          <span class="switch" id="sw-chime"></span>
-        </button>
-
-        <button id="set-autoadd" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Auto-add tomorrow's work</span>
-            <span class="text-xs" style="color:var(--muted)">Off means the daily reset only clears finished tasks.</span>
-          </span>
-          <span class="switch" id="sw-autoadd"></span>
-        </button>
-
-        <div id="live-setting" class="pt-1">
-          <div class="flex items-center justify-between gap-3">
-            <span>
-              <span class="text-sm font-semibold block">Live Activity</span>
-              <span class="text-xs block mt-0.5" style="color:var(--muted)">Your current task and its countdown on the Lock Screen and in the Dynamic Island, through the free PushWard app.</span>
+      <!-- Account -->
+      <section class="set-group" aria-label="Account">
+        <div class="set-list">
+          <div class="set-row" id="set-account">
+            <span class="set-avatar" id="set-avatar" aria-hidden="true">?</span>
+            <span class="set-text">
+              <span class="set-title" id="set-account-email">Not signed in</span>
+              <span class="set-sub" id="set-account-sub">Log in to keep your tasks and settings in sync on every device.</span>
             </span>
-            <span id="live-status" class="text-xs font-semibold shrink-0" style="color:var(--muted)"></span>
           </div>
-          <div id="live-connect" class="mt-2">
-            <div class="flex gap-2">
-              <input id="live-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your PushWard key" class="field flex-1 min-w-0 px-3 text-sm" style="height:var(--ctl-h)">
-              <button id="live-save" class="px-4 rounded-lg text-sm font-semibold shrink-0" style="background:var(--accent);height:var(--ctl-h)">Connect</button>
-            </div>
-            <details class="mt-2 text-xs" style="color:var(--muted)">
-              <summary class="cursor-pointer font-semibold" style="color:var(--accent)">How to get a key (2 minutes)</summary>
-              <ol class="list-decimal ml-5 mt-2 space-y-1">
-                <li>Install <b>PushWard</b> from the App Store, open it and sign in. Allow notifications and Live Activities.</li>
-                <li>In PushWard's <b>Settings</b>, tap <b>Reveal</b> on your integration key (it starts with <span class="mono">hlk_</span>) and copy it.</li>
-                <li>Paste it above, press <b>Connect</b>, then <b>Test</b>.</li>
-              </ol>
-              <p class="mt-2">The free plan covers about 250 card updates a month. The app only updates the card when something changes: starting, finishing a task, breaks, and the end of the night.</p>
-            </details>
-          </div>
-          <div id="live-connected" class="hidden mt-2 flex gap-2">
-            <button id="live-test" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h)">Test</button>
-            <button id="live-off" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h);color:var(--danger)">Disconnect</button>
-          </div>
-          <p id="live-msg" class="text-xs mt-2" style="color:var(--muted)"></p>
-        </div>
-
-        <div id="locktimer-setting">
-          <button id="set-locktimer" class="w-full flex items-center justify-between gap-3 text-left">
-            <span>
-              <span class="text-sm font-semibold block">Clock timer instead</span>
-              <span class="text-xs" style="color:var(--muted)">No account needed: starts the iPhone Clock timer through Shortcuts. It shows only the time, not the task.</span>
-            </span>
-            <span class="switch" id="sw-locktimer"></span>
+          <button type="button" class="set-row" id="set-login">
+            <span class="set-text"><span class="set-title set-title-accent">Log in or sign up</span></span>
           </button>
-          <details class="mt-2 text-xs" style="color:var(--muted)">
-            <summary class="cursor-pointer font-semibold" style="color:var(--accent)">One-time setup (1 minute)</summary>
-            <ol class="list-decimal ml-5 mt-2 space-y-1">
-              <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
-              <li>Add the action <b>Start Timer</b>.</li>
-              <li>Tap its number, choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
-              <li>Name the shortcut exactly <b>Homework Timer</b>.</li>
-              <li>Turn this switch on, then press <b>Test</b>.</li>
-            </ol>
-            <button id="locktimer-test" class="mt-2 px-4 rounded-lg text-xs font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:32px">Test (1 minute timer)</button>
-          </details>
         </div>
+      </section>
 
-        <button id="set-durations" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Show times in the planner</span>
-            <span class="text-xs" style="color:var(--muted)">Edit how long each assignment takes from the week grid.</span>
-          </span>
-          <span class="switch" id="sw-durations"></span>
-        </button>
-      </div>
+      <!-- Appearance -->
+      <section class="set-group" aria-labelledby="sg-appearance">
+        <h3 class="set-head" id="sg-appearance">Appearance</h3>
+        <div class="set-list set-list-padded">
+          <div id="theme-grid" class="theme-grid" role="radiogroup" aria-labelledby="sg-appearance"></div>
+        </div>
+        <p class="set-foot">Your theme is saved to your account, so every device matches.</p>
+      </section>
 
-      <div style="border-top:1px solid var(--line)" class="pt-4 space-y-3">
-        <h3 class="text-sm font-semibold">Focus mode</h3>
+      <!-- Notifications and Notify me: both groups are rendered by src/app/notify-settings.js -->
+      <div id="settings-notifications"></div>
 
-        <div>
-          <div class="text-sm font-semibold mb-1">Schedule</div>
-          <div class="flex gap-1 p-1 rounded-lg" style="background:var(--panel-2)">
-            <button class="seg" data-focussched="none">Hide</button>
-            <button class="seg" data-focussched="next">Next only</button>
-            <button class="seg" data-focussched="all">Full list</button>
+      <!-- Schedule -->
+      <section class="set-group" aria-labelledby="sg-schedule">
+        <h3 class="set-head" id="sg-schedule">Schedule</h3>
+        <div class="set-list">
+          <div class="set-row">
+            <span class="set-text"><span class="set-title" id="deflen-label">Default task length</span>
+              <span class="set-sub">For a course with no history yet.</span></span>
+            <div class="ios-stepper" role="group" aria-labelledby="deflen-label">
+              <button type="button" id="deflen-down" aria-label="Shorter">&minus;</button>
+              <output id="deflen-value" aria-live="polite">30 min</output>
+              <button type="button" id="deflen-up" aria-label="Longer">+</button>
+            </div>
+          </div>
+          <button type="button" class="set-row" id="set-smart" role="switch" aria-checked="true" aria-describedby="set-smart-sub">
+            <span class="set-text"><span class="set-title">Learn from my times</span>
+              <span class="set-sub" id="set-smart-sub">New tasks get your usual length for that course.</span></span>
+            <span class="switch" id="sw-smart" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="set-row" id="set-autoadd" role="switch" aria-checked="true" aria-describedby="set-autoadd-sub">
+            <span class="set-text"><span class="set-title">Auto-add tomorrow's work</span>
+              <span class="set-sub" id="set-autoadd-sub">Each morning, work due the next school day joins Tonight. Off means the reset only clears finished tasks.</span></span>
+            <span class="switch" id="sw-autoadd" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="set-row" id="set-chime" role="switch" aria-checked="true" aria-describedby="set-chime-sub">
+            <span class="set-text"><span class="set-title">Chime when time's up</span>
+              <span class="set-sub" id="set-chime-sub">Two soft notes, while the app is open.</span></span>
+            <span class="switch" id="sw-chime" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="set-foot">Learn from my times kicks in once you've timed three tasks in a course.</p>
+      </section>
+
+      <!-- Lock Screen -->
+      <section class="set-group" id="sg-lock" aria-labelledby="sg-lock-h">
+        <h3 class="set-head" id="sg-lock-h">Lock Screen</h3>
+        <div class="set-list">
+          <button type="button" class="set-row" id="live-setting" data-subpage="sp-live">
+            <span class="set-text"><span class="set-title">Live Activity</span>
+              <span class="set-sub">Task and countdown, through PushWard</span></span>
+            <span class="set-value" id="live-status">Off</span>
+            <svg class="set-chevron" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg>
+          </button>
+          <button type="button" class="set-row" id="locktimer-setting" data-subpage="sp-locktimer">
+            <span class="set-text"><span class="set-title">Clock timer</span>
+              <span class="set-sub">Countdown only, no account needed</span></span>
+            <span class="set-value" id="locktimer-status">Off</span>
+            <svg class="set-chevron" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg>
+          </button>
+        </div>
+        <p class="set-foot" id="lock-foot">Pick one. A Live Activity shows the task name on the Lock Screen and in the Dynamic Island; the Clock timer shows only the time.</p>
+      </section>
+
+      <!-- Focus mode -->
+      <section class="set-group" aria-labelledby="sg-focus">
+        <h3 class="set-head" id="sg-focus">Focus mode</h3>
+        <div class="set-list">
+          <div class="set-row set-row-stack">
+            <span class="set-title" id="focus-sched-label">Show what's next</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="focus-sched-label">
+              <button type="button" role="radio" aria-checked="false" data-focussched="none">Hide</button>
+              <button type="button" role="radio" aria-checked="true" data-focussched="next">Next task</button>
+              <button type="button" role="radio" aria-checked="false" data-focussched="all">Full list</button>
+            </div>
+          </div>
+          <button type="button" class="set-row" id="set-focusmusic" role="switch" aria-checked="true" aria-describedby="set-focusmusic-sub">
+            <span class="set-text"><span class="set-title">Music controls</span>
+              <span class="set-sub" id="set-focusmusic-sub">Play, skip and scrub without leaving focus.</span></span>
+            <span class="switch" id="sw-focusmusic" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="set-row" id="set-focusworked" role="switch" aria-checked="true" aria-describedby="set-focusworked-sub">
+            <span class="set-text"><span class="set-title">Time worked today</span>
+              <span class="set-sub" id="set-focusworked-sub">Finished tasks plus the one you're on.</span></span>
+            <span class="switch" id="sw-focusworked" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="set-row" id="set-focusclock" role="switch" aria-checked="false" aria-describedby="set-focusclock-sub">
+            <span class="set-text"><span class="set-title">Clock</span>
+              <span class="set-sub" id="set-focusclock-sub">The actual time, next to your countdown.</span></span>
+            <span class="switch" id="sw-focusclock" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="set-foot">Focus mode is the full-screen timer. Open it with Focus on the Schedule card.</p>
+      </section>
+
+      <!-- Week planner -->
+      <section class="set-group" aria-labelledby="sg-planner">
+        <h3 class="set-head" id="sg-planner">Week planner</h3>
+        <div class="set-list">
+          <button type="button" class="set-row" id="settings-courses">
+            <span class="set-text"><span class="set-title">Courses</span></span>
+            <span class="set-value" id="courses-count"></span>
+            <svg class="set-chevron" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg>
+          </button>
+          <button type="button" class="set-row" id="set-durations" role="switch" aria-checked="false" aria-describedby="set-durations-sub">
+            <span class="set-text"><span class="set-title">Show times in the planner</span>
+              <span class="set-sub" id="set-durations-sub">Change how long each assignment takes from the week grid.</span></span>
+            <span class="switch" id="sw-durations" aria-hidden="true"></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- App (hidden when it's already running as the installed app) -->
+      <section class="set-group" id="sg-app" aria-labelledby="sg-app-h">
+        <h3 class="set-head" id="sg-app-h">App</h3>
+        <div class="set-list">
+          <button type="button" class="set-row" id="install-btn" hidden>
+            <span class="set-text"><span class="set-title set-title-accent">Add to Home Screen</span></span>
+          </button>
+          <div class="set-row" id="install-ios" hidden>
+            <span class="set-text"><span class="set-title">Add to Home Screen</span>
+              <span class="set-sub">In Safari, tap Share, then Add to Home Screen.</span></span>
+          </div>
+          <div class="set-row" id="install-other">
+            <span class="set-text"><span class="set-title">Install the app</span>
+              <span class="set-sub">Look for Install or Add to Home Screen in your browser's menu.</span></span>
           </div>
         </div>
+        <p class="set-foot" id="install-hint">Opens like an app, without the browser bars. Needed for notifications on iPhone and iPad.</p>
+      </section>
 
-        <button id="set-focusmusic" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Music controls</span>
-            <span class="text-xs" style="color:var(--muted)">Play, skip and scrub without leaving focus.</span>
-          </span>
-          <span class="switch" id="sw-focusmusic"></span>
-        </button>
+      <!-- Sign out -->
+      <section class="set-group" id="sg-signout" hidden>
+        <div class="set-list">
+          <button type="button" class="set-row" id="set-signout"><span class="set-title set-title-danger">Sign out</span></button>
+        </div>
+      </section>
+     </div>
 
-        <button id="set-focusworked" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Time worked today</span>
-            <span class="text-xs" style="color:var(--muted)">Finished tasks plus the one you're on.</span>
-          </span>
-          <span class="switch" id="sw-focusworked"></span>
-        </button>
+     <!-- Sub-page: Live Activity -->
+     <div class="set-subpage" id="sp-live" hidden>
+      <section class="set-group">
+        <div class="set-list">
+          <div class="set-row"><span class="set-text"><span class="set-title">Status</span></span>
+            <span class="set-value" id="live-status-2">Not connected</span></div>
+        </div>
+        <p class="set-foot">Shows your current task and its countdown on the Lock Screen and in the Dynamic Island, with Done and +5 min buttons.</p>
+      </section>
+      <section class="set-group" id="live-connect">
+        <h3 class="set-head" id="live-connect-h">Connect PushWard</h3>
+        <div class="set-list set-list-padded">
+          <div class="set-inline-form">
+            <input id="live-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="go"
+                   placeholder="Paste your PushWard key" class="field" aria-labelledby="live-connect-h">
+            <button type="button" id="live-save" class="set-btn set-btn-primary">Connect</button>
+          </div>
+        </div>
+        <ol class="set-steps">
+          <li>Install <b>PushWard</b> from the App Store, open it and sign in. Allow notifications and Live Activities.</li>
+          <li>In PushWard's <b>Settings</b>, tap <b>Reveal</b> on your integration key (it starts with <span class="mono">hlk_</span>) and copy it.</li>
+          <li>Paste it above and tap <b>Connect</b>.</li>
+        </ol>
+        <p class="set-foot">The free plan covers about 250 card updates a month. The card only updates when something changes: starting, finishing a task, breaks, and the end of the night.</p>
+      </section>
+      <section class="set-group hidden" id="live-connected">
+        <div class="set-list">
+          <button type="button" class="set-row" id="live-test"><span class="set-title set-title-accent">Send a test card</span></button>
+          <button type="button" class="set-row" id="live-off"><span class="set-title set-title-danger">Disconnect PushWard</span></button>
+        </div>
+      </section>
+      <p class="set-foot" id="live-msg" aria-live="polite"></p>
+     </div>
 
-        <button id="set-focusclock" class="w-full flex items-center justify-between gap-3 text-left">
-          <span>
-            <span class="text-sm font-semibold block">Clock</span>
-            <span class="text-xs" style="color:var(--muted)">The actual time, next to your countdown.</span>
-          </span>
-          <span class="switch" id="sw-focusclock"></span>
-        </button>
-      </div>
-
-      <div style="border-top:1px solid var(--line)" class="pt-4">
-        <h3 class="text-sm font-semibold mb-2">Courses</h3>
-        <button id="settings-courses" class="w-full px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Edit courses</button>
-      </div>
-
-      <div style="border-top:1px solid var(--line)" class="pt-4">
-        <h3 class="text-sm font-semibold mb-1">Install</h3>
-        <p id="install-hint" class="text-xs mb-2" style="color:var(--muted)"></p>
-        <button id="install-btn" class="hidden w-full px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent);color:var(--on-accent)">Add to home screen</button>
-      </div>
+     <!-- Sub-page: Clock timer -->
+     <div class="set-subpage" id="sp-locktimer" hidden>
+      <section class="set-group">
+        <div class="set-list">
+          <button type="button" class="set-row" id="set-locktimer" role="switch" aria-checked="false" aria-describedby="set-locktimer-sub">
+            <span class="set-text"><span class="set-title">Start a Clock timer</span>
+              <span class="set-sub" id="set-locktimer-sub">Opens Shortcuts each time a task starts.</span></span>
+            <span class="switch" id="sw-locktimer" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="set-row" id="locktimer-test"><span class="set-title set-title-accent">Test with a 1-minute timer</span></button>
+        </div>
+        <p class="set-foot">The iPhone's own Clock timer shows on the Lock Screen and in the Dynamic Island. It shows only the time, not the task.</p>
+      </section>
+      <section class="set-group">
+        <h3 class="set-head">One-time setup</h3>
+        <ol class="set-steps">
+          <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+          <li>Add the action <b>Start Timer</b>.</li>
+          <li>Tap its number, choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
+          <li>Name the shortcut exactly <b>Homework Timer</b>.</li>
+          <li>Come back, turn on <b>Start a Clock timer</b>, and tap <b>Test</b>.</li>
+        </ol>
+      </section>
+     </div>
     </div>
 
   </div>
@@ -508,7 +598,7 @@
 </div>
 
 <!-- The app: src/app/*.js, bundled by npm run assets. -->
-<script type="module" src="assets/app-demo.js?v=624a1c6478"></script>
+<script type="module" src="assets/app-demo.js?v=5428d952d0"></script>
 <div id="demo-badge" role="note" style="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 4px);left:calc(env(safe-area-inset-left, 0px) + 4px);z-index:2147483000;pointer-events:none;padding:2px 8px;border-radius:999px;font:600 10px/16px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.02em;color:#fff;background:rgba(17,24,39,.72);border:1px solid rgba(255,255,255,.18)">Demo — sample data</div>
 <script>
   if (new URLSearchParams(location.search).get('badge') === '0') document.getElementById('demo-badge').remove();

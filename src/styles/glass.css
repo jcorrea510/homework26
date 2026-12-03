@@ -69,14 +69,14 @@ body > .max-w-6xl {
 }
 
 /* The glass material */
-.icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, #tabbar {
+.icon-btn, .toast, #mini-player, .modal-content {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
 }
 /* Text-heavy glass gets a thicker tint, so small text stays readable */
-.modal-content, #history-drawer { background: var(--glass-tint-strong); }
+.modal-content { background: var(--glass-tint-strong); }
 
 /* Content cards: solid, a little rounder, with a hairline highlight */
 .panel { border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
@@ -84,8 +84,8 @@ body.compact .panel { border-radius: 22px; }
 
 /* Capsule buttons (not the stacked day tabs on the phone planner) */
 body button.rounded-xl:not(.leading-tight), body button.rounded-lg:not(.leading-tight),
-.amb-btn, .seg, .drawer-tab { border-radius: 999px; }
-.mini-ctl, .round-btn { border-radius: 50%; }
+.amb-btn { border-radius: 999px; }
+.mini-ctl { border-radius: 50%; }
 body button { touch-action: manipulation; }
 button[style*="background:var(--accent)"]:not(.rounded-full) {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
@@ -99,53 +99,12 @@ button[style*="background:var(--accent)"]:not(.rounded-full) { color: var(--on-a
 button[style*="background:var(--good)"]:not(.rounded-full) { color: var(--on-good); }
 .bar { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
-/* Segmented controls: a capsule track with a raised selection */
-.drawer-tab.active, .seg.active {
-  background: var(--panel); color: var(--text);
-  box-shadow: inset 0 1px 0 var(--glass-hi), 0 2px 8px rgba(0,0,0,.22);
-}
-#history-drawer .grid.grid-cols-3.rounded-xl { border-radius: 22px; }
-.seg { padding: .5rem 0; }
-
-/* iOS-sized switches */
-.switch { width: 46px; height: 28px; }
-.switch::after { top: 2px; left: 2px; width: 24px; height: 24px; box-shadow: 0 2px 5px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.4,.6,1); }
-.switch.on::after { transform: translateX(18px); }
 
 
-/* Sidebar floats inset from the edges on iPad and laptop */
-#history-drawer {
-  top: 12px; right: calc(12px + var(--safe-r)); bottom: 12px; height: auto;
-  border-radius: 28px; transform: translateX(calc(100% + 24px));
-}
-#history-drawer.open { transform: none; }
-body.pinned { padding-right: calc(var(--drawer-w) + 12px); }
-body.pinned #history-drawer { box-shadow: inset 0 1px 0 var(--glass-hi); }
-body.pinned #focus-overlay { right: calc(var(--drawer-w) + 12px); }
-#history-scrim { background: rgba(4,6,12,.35); }
-/* Full-screen sheet on the phone */
-body.compact #history-drawer {
-  top: 0; right: 0; bottom: 0; width: 100%; max-width: 100%;
-  border-radius: 0; border: none; transform: translateX(100%);
-  padding-top: var(--safe-t); padding-bottom: var(--safe-b);
-  padding-left: var(--safe-l); padding-right: var(--safe-r);
-}
-body.compact #history-drawer.open { transform: none; }
-#history-drawer > .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.round-btn {
-  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
-  color: var(--text); box-shadow: inset 0 1px 0 var(--glass-hi);
-}
-
-/* Toasts: bottom corner on wide screens, a banner up top on the phone */
+/* Toasts: bottom corner on wide screens (the phone's stack sits above the tab bar, at --dock-top) */
 #toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b)); align-items: flex-end; }
 body.has-mini #toast-wrap { bottom: calc(1rem + var(--safe-b)); }
 .toast { border-radius: 18px; padding: .75rem 1rem; }
-body.compact #toast-wrap {
-  top: calc(var(--safe-t) + .5rem); bottom: auto; left: .75rem; right: .75rem; align-items: stretch;
-}
-body.compact .toast { animation-name: toast-down; }
-@keyframes toast-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
 
 /* Popups */
 .modal-overlay {
@@ -172,9 +131,7 @@ body.compact #mini-player { left: calc(.75rem + var(--safe-l)); right: calc(.75r
 
 /* Touch screens: 44pt targets, and 16px inputs so iOS doesn't zoom in */
 @media (pointer: coarse) {
-  #focus-done, #focus-minus, #focus-plus, #focus-break, .drawer-tab, .seg, .amb-btn { min-height: 44px; }
-  #deflen-down, #deflen-up { width: 40px; height: 40px; }
-  .round-btn { width: 40px; height: 40px; }
+  #focus-done, #focus-minus, #focus-plus, #focus-break, .amb-btn { min-height: 44px; }
   #focus-exit { padding: .75rem 1.25rem; }
   input, select, textarea { font-size: 16px !important; }
   ::-webkit-scrollbar { display: none; }

@@ -1,5 +1,5 @@
 /* ================================================================== *
- * App chrome: top bar, large title, iPhone tab bar, grouped lists,
+ * App chrome: top bar, large title, grouped lists,
  * and one control height everywhere so rows line up.
  * ================================================================== */
 body { --ctl-h: 36px; --bar-h: 52px; }
@@ -19,7 +19,6 @@ body.scrolled #topbar {
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   border-bottom-color: color-mix(in srgb, var(--text) 9%, transparent);
 }
-body.pinned #topbar { right: calc(var(--drawer-w) + 12px); }
 .topbar-inner {
   position: relative; max-width: 72rem; margin: 0 auto; height: var(--bar-h);
   display: flex; align-items: center; gap: .75rem;
@@ -158,45 +157,3 @@ body.compact .nav-group button { padding: 0 .55rem; }
 body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
 body.compact #focus-done { grid-column: 1 / -1; }
 
-/* iPhone menu: a glass button that expands into the sections */
-#tabbar { display: none; }
-body.compact #tabbar {
-  position: fixed; z-index: 1160;
-  right: calc(1rem + var(--safe-r)); bottom: calc(max(.75rem, var(--safe-b) - .25rem));
-  height: 58px; padding: 4px; border-radius: 999px;
-  display: flex; align-items: center; gap: 2px;
-}
-body.compact #tabbar { background: var(--glass-tint-strong); }
-#history-drawer button > span > span.text-xs { display: block; margin-top: .1rem; }
-.tab-items {
-  display: flex; align-items: center; gap: 2px; overflow: hidden;
-  max-width: 0; opacity: 0; pointer-events: none;
-  transition: max-width .38s cubic-bezier(.32,1.25,.5,1), opacity .2s ease;
-}
-#tabbar.expanded .tab-items { max-width: 290px; opacity: 1; pointer-events: auto; }
-#tabbar .tab-items button {
-  width: 66px; height: 50px; border-radius: 999px; color: var(--muted); flex: none;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
-}
-#tabbar .tab-items button svg { width: 22px; height: 22px; }
-#tabbar .tab-items button.active { color: var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
-#tab-toggle {
-  width: 50px; height: 50px; border-radius: 50%; flex: none; color: var(--text);
-  display: inline-flex; align-items: center; justify-content: center; position: relative;
-}
-#tab-toggle svg { width: 22px; height: 22px; position: absolute; transition: opacity .2s ease, transform .3s cubic-bezier(.32,1.25,.5,1); }
-#tab-toggle .ic-close { opacity: 0; transform: rotate(-90deg) scale(.6); }
-#tabbar.expanded #tab-toggle .ic-menu { opacity: 0; transform: rotate(90deg) scale(.6); }
-#tabbar.expanded #tab-toggle .ic-close { opacity: 1; transform: none; }
-#tabbar.expanded #tab-toggle { background: color-mix(in srgb, var(--text) 8%, transparent); }
-#tabbar button:active { transform: scale(.94); }
-body.compact > .max-w-6xl { padding-bottom: calc(6rem + var(--safe-b)); }
-body.compact #history-drawer > .overflow-y-auto { padding-bottom: calc(6.5rem + var(--safe-b)); }
-body.compact #drawer-title { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
-body.compact .drawer-tab[data-tab="add"], body.compact .drawer-tab[data-tab="todo"],
-body.compact .drawer-tab[data-tab="history"] { display: none; }
-body.compact #history-drawer[data-tab="add"] #drawer-seg, body.compact #history-drawer[data-tab="todo"] #drawer-seg,
-body.compact #history-drawer[data-tab="history"] #drawer-seg { display: none; }
-body.compact #mini-player { bottom: calc(max(.75rem, var(--safe-b) - .25rem) + 68px); }
-body.compact #focus-overlay { z-index: 1300; }
