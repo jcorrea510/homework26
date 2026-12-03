@@ -13,6 +13,7 @@ import { neon } from '@neondatabase/serverless';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import webpush from 'web-push';
 import { waitUntil } from '@vercel/functions';
+import { randomBytes } from 'node:crypto';
 
 const FIREBASE_PROJECT = 'thelog26hw';
 const googleKeys = createRemoteJWKSet(new URL(
@@ -79,6 +80,9 @@ export async function sql(strings, ...values) {
     await run`CREATE TABLE IF NOT EXISTS hh_live (
       uid text PRIMARY KEY, key text NOT NULL, desired jsonb, sent_sig text,
       updated_at timestamptz NOT NULL DEFAULT now())`;
+    // Secret the Lock Screen buttons send back; it can only finish the current task or add 5 minutes
+    await run`ALTER TABLE hh_live ADD COLUMN IF NOT EXISTS action_token text`;
+    await run`CREATE UNIQUE INDEX IF NOT EXISTS hh_live_action_token ON hh_live (action_token)`;
   })().catch(e => { tablesReady = null; throw e; });
   await tablesReady;
   return run(strings, ...values);
@@ -184,7 +188,7 @@ function siteUrl() {
 const clip = (v, n) => String(v ?? '').slice(0, n);
 
 /** What the card should show right now, or null when it should be gone. */
-export function liveView(d, now = Date.now()) {
+export function liveView(d, now = Date.now(), actionToken = null) {
   if (!d || !Array.isArray(d.steps) || !d.steps.length) return null;
   const n = d.steps.length;
   const cur = Math.min(Math.max(0, d.current | 0), n - 1);
@@ -194,8 +198,11 @@ export function liveView(d, now = Date.now()) {
     ? `${active.label} \u00b7 ${active.name}` : active.name;
   const pending = !d.onBreak && d.activeStart > now + 5000;
   const counting = !d.onBreak && !pending && d.activeEnd > 0;
+  const url = siteUrl();
+  const buttons = !!(url && actionToken && active.id);
   const sig = JSON.stringify([d.steps.map(s => [s.label, s.name, s.minutes, s.color]), cur, pending,
-    counting ? [d.activeStart, d.activeEnd] : null, d.onBreak, d.finishLabel, d.startLabel]);
+    counting ? [d.activeStart, d.activeEnd] : null, d.onBreak, d.finishLabel, d.startLabel,
+    buttons ? ['v2', active.id, actionToken] : null]);
   const elapsed = counting ? Math.min(1, Math.max(0, (now - d.activeStart) / Math.max(1, d.activeEnd - d.activeStart))) : 0;
   const content = {
     template: 'steps',
@@ -212,21 +219,33 @@ export function liveView(d, now = Date.now()) {
     start_date: counting ? Math.floor(d.activeStart / 1000) : null,
     end_date: counting ? Math.floor(d.activeEnd / 1000) : null,
   };
-  const url = siteUrl();
   if (url) content.tap_action = { url, foreground: true };
+  // Done and +5 min: silent requests from the card to api/live-action (no app opens).
+  // Each names the task the card shows, so a stale card or a double tap can't skip ahead.
+  const button = (a, title, icon) => ({
+    url: `${url}api/live-action`, method: 'POST',
+    headers: { Authorization: `Bearer ${actionToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ a, task: active.id }),
+    title, icon,
+  });
+  content.url_action = buttons ? button('done', 'Done', 'checkmark') : null;
+  content.secondary_url_action = buttons ? button('plus5', '+5 min', 'goforward.5') : null;
   return { sig, content };
 }
 
 /** Brings the Lock Screen card in line with the stored schedule. */
 export async function syncLive(uid, now = Date.now()) {
-  const [row] = await sql`SELECT key, desired, sent_sig FROM hh_live WHERE uid = ${uid}`;
+  const [row] = await sql`SELECT key, desired, sent_sig, action_token FROM hh_live WHERE uid = ${uid}`;
   if (!row) return { live: 'off' };
-  const view = liveView(row.desired, now);
+  const view = liveView(row.desired, now, row.action_token);
   if (!view) {
     if (!row.sent_sig) return { live: 'idle' };
     const r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, {
       state: 'ended',
-      content: { state: 'All done', subtitle: 'Nice work', live_progress: null, start_date: null, end_date: null },
+      content: {
+        state: 'All done', subtitle: 'Nice work', live_progress: null, start_date: null, end_date: null,
+        url_action: null, secondary_url_action: null,
+      },
     });
     if (r.ok || r.status === 404) await sql`UPDATE hh_live SET sent_sig = NULL, updated_at = now() WHERE uid = ${uid}`;
     return { live: r.ok ? 'ended' : `error ${r.status}` };
@@ -248,6 +267,7 @@ export async function syncLive(uid, now = Date.now()) {
 export function cleanLive(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.steps)) return null;
   const steps = raw.steps.slice(0, 20).map(s => ({
+    id: /^[A-Za-z0-9_-]{1,128}$/.test(s?.id || '') ? s.id : '',
     label: clip(s?.label, 32), name: clip(s?.name, 100),
     minutes: Math.min(600, Math.max(1, Number(s?.minutes) || 1)),
     color: /^#[0-9a-f]{6}$/i.test(s?.color || '') ? s.color : '',
@@ -259,5 +279,50 @@ export function cleanLive(raw) {
     activeStart: num(raw.activeStart), activeEnd: num(raw.activeEnd),
     startLabel: clip(raw.startLabel, 20), finishLabel: clip(raw.finishLabel, 20),
     onBreak: !!raw.onBreak,
+    tz: validTz(raw.tz),
   };
+}
+
+function validTz(tz) {
+  if (typeof tz !== 'string' || tz.length > 64) return '';
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return ''; }
+}
+
+const MAX_ITEMS = 40;
+export const MAX_AHEAD_MS = 18 * 3600 * 1000;
+
+/** Keeps only well-formed upcoming notifications, ready for the queue. */
+export function cleanItems(raw, now = Date.now()) {
+  return raw.filter(i => Number.isFinite(i?.at) && i.at > now - 60000 && i.at < now + MAX_AHEAD_MS
+    && typeof i.title === 'string' && typeof i.body === 'string')
+    .slice(0, MAX_ITEMS)
+    .map(i => ({ at: new Date(i.at).toISOString(), title: i.title.slice(0, 80), body: i.body.slice(0, 200) }));
+}
+
+/**
+ * Stores a new plan for the account: replaces its queued notifications,
+ * saves what the Lock Screen card should show (live undefined = leave it),
+ * brings the card up to date and wakes the runner. Used by api/push-plan
+ * (the app) and api/live-action (the Lock Screen buttons).
+ */
+export async function savePlan(uid, items, live, host, now = Date.now()) {
+  const [hasLive] = await sql`SELECT 1 FROM hh_live WHERE uid = ${uid}`;
+  if (hasLive && live !== undefined) {
+    await sql`UPDATE hh_live SET desired = ${live ? JSON.stringify(live) : null}::jsonb,
+      action_token = coalesce(action_token, ${randomBytes(24).toString('base64url')}), updated_at = now()
+      WHERE uid = ${uid}`;
+    // A later start time: wake the card when it arrives, even if the app is closed
+    if (live && !live.onBreak && live.activeStart > now + 5000 && live.activeStart < now + MAX_AHEAD_MS) {
+      items.push({ at: new Date(live.activeStart).toISOString(), title: '', body: '', kind: 'live' });
+    }
+  }
+  await sql`DELETE FROM hh_push_queue WHERE uid = ${uid}`;
+  if (items.length) {
+    await sql`INSERT INTO hh_push_queue (uid, at, title, body, kind)
+      SELECT ${uid}, x.at, x.title, x.body, coalesce(x.kind, 'push')
+      FROM jsonb_to_recordset(${JSON.stringify(items)}::jsonb) AS x(at timestamptz, title text, body text, kind text)`;
+  }
+  const result = hasLive && live !== undefined ? await syncLive(uid, now) : { live: 'off' };
+  if (items.length) await deps.kick(host);   // wake the runner (api/tick.js)
+  return { queued: items.length, ...result };
 }

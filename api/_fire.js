@@ -1,0 +1,172 @@
+// Firestore from the server, for the Lock Screen buttons.
+//
+// Signs in as the Firebase service account in the FIREBASE_SERVICE_ACCOUNT
+// env var (the JSON file from Firebase → Project settings → Service
+// accounts) and talks to Firestore's REST API. jose is already a dependency,
+// so this adds nothing heavy to the function's cold start. The key is never
+// logged or sent anywhere but Google's token endpoint.
+import { importPKCS8, SignJWT } from 'jose';
+import { HttpError } from './_lib.js';
+
+const PROJECT = 'thelog26hw';
+const APP_ID = 'default-app-id';   // index.html uses this when no __app_id is set
+const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+let cached = null;   // { token, exp }
+let pending = null;  // one sign-in at a time, even when reads go out together
+
+function accessToken() {
+  if (cached && cached.exp > Date.now() + 60000) return Promise.resolve(cached.token);
+  pending ??= signIn().finally(() => { pending = null; });
+  return pending;
+}
+
+async function signIn() {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  let sa;
+  try { sa = JSON.parse(raw); }
+  catch {
+    // Pasted with real line breaks inside the key: turn them back into \n
+    try { sa = JSON.parse(raw.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`)); }
+    catch { throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT is missing or not valid JSON.'); }
+  }
+  if (!sa.client_email || !sa.private_key) throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT has no client_email or private_key.');
+  const key = await importPKCS8(sa.private_key, 'RS256');
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+    .setIssuer(sa.client_email).setSubject(sa.client_email)
+    .setAudience('https://oauth2.googleapis.com/token')
+    .setIssuedAt(now).setExpirationTime(now + 3600)
+    .sign(key);
+  const r = await fetchy('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Google sign-in for Firestore failed (${r.status})`);
+  cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return cached.token;
+}
+
+/** True when the service account can sign in to Google (reads nothing). */
+export async function checkAccess() { await accessToken(); return true; }
+
+/** Swappable so tests can point Firestore and Google at a stand-in. */
+export const fireDeps = { fetch: (...a) => fetch(...a) };
+const fetchy = (...a) => fireDeps.fetch(...a);
+
+async function api(path, body) {
+  const r = await fetchy(BASE + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => null);
+  return { ok: r.ok, status: r.status, json: j };
+}
+
+/* ---- Firestore's typed values <-> plain JS, as the web SDK stores them ---- */
+
+export function decode(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('nullValue' in v) return null;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('stringValue' in v) return v.stringValue;
+  if ('timestampValue' in v) return new Date(v.timestampValue).getTime();
+  if ('mapValue' in v) return decodeFields(v.mapValue.fields || {});
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(decode);
+  return null;
+}
+export const decodeFields = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, decode(v)]));
+
+export function encode(x) {
+  if (x === null || x === undefined) return { nullValue: null };
+  if (typeof x === 'boolean') return { booleanValue: x };
+  if (typeof x === 'number') return Number.isSafeInteger(x) ? { integerValue: String(x) } : { doubleValue: x };
+  if (typeof x === 'string') return { stringValue: x };
+  if (Array.isArray(x)) return { arrayValue: { values: x.map(encode) } };
+  return { mapValue: { fields: encodeFields(x) } };
+}
+export const encodeFields = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [k, encode(v)]));
+
+/** Field path segment, quoted when it isn't a plain identifier (task ids are UUIDs). */
+const seg = s => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? s : '`' + s.replace(/[\\`]/g, c => '\\' + c) + '`');
+
+/** Ids we put in a path: Firebase uids and the app's task UUIDs never need more than this. */
+export const safeId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(s);
+const userPath = uid => {
+  if (!safeId(uid)) throw new HttpError(400, 'Bad account id.');
+  return `artifacts/${APP_ID}/users/${uid}`;
+};
+const docName = rel => `projects/${PROJECT}/databases/(default)/documents/${rel}`;
+
+/** Everything a button needs: tonight's tasks, the schedule doc and the user's default length. */
+export async function loadState(uid) {
+  const base = userPath(uid);
+  const [settings, schedule, tasks] = await Promise.all([
+    api(`/${base}/data/settings`),
+    api(`/${base}/data/schedule`),
+    api(`/${base}:runQuery`, {
+      structuredQuery: {
+        from: [{ collectionId: 'tasks' }],
+        where: { fieldFilter: { field: { fieldPath: 'isTonight' }, op: 'EQUAL', value: { booleanValue: true } } },
+      },
+    }),
+  ]);
+  for (const r of [settings, schedule]) if (!r.ok && r.status !== 404) throw new Error(`Firestore read failed (${r.status})`);
+  if (!tasks.ok) throw new Error(`Firestore query failed (${tasks.status})`);
+  const s = settings.ok ? decodeFields(settings.json.fields) : {};
+  const d = schedule.ok ? decodeFields(schedule.json.fields) : {};
+  return {
+    defaultMinutes: Number(s.defaultMinutes) || 30,
+    meta: {
+      startAt: d.startAt ?? null, shiftMs: d.shiftMs || 0,
+      breakStartedAt: d.breakStartedAt ?? null, completions: d.completions || {},
+    },
+    scheduleUpdateTime: schedule.ok ? schedule.json.updateTime : null,
+    tasks: (tasks.json || []).filter(x => x.document).map(x => ({
+      id: x.document.name.split('/').pop(), ...decodeFields(x.document.fields),
+    })),
+  };
+}
+
+/**
+ * Writes a button's result in one atomic commit. The schedule doc is only
+ * written if nobody changed it since we read it (otherwise false: read again).
+ */
+export async function commitAction(uid, change, scheduleUpdateTime) {
+  const base = userPath(uid);
+  if (!safeId(change.taskId)) throw new HttpError(400, 'Bad task id.');
+  const writes = [];
+  if (change.schedule) {
+    writes.push({
+      update: { name: docName(`${base}/data/schedule`), fields: encodeFields(change.schedule) },
+      currentDocument: scheduleUpdateTime ? { updateTime: scheduleUpdateTime } : { exists: false },
+    });
+  }
+  if (change.history) {
+    writes.push({
+      update: {
+        name: docName(`${base}/history/${change.history.day}`),
+        fields: { entries: { mapValue: { fields: { [change.taskId]: encode(change.history.entry) } } } },
+      },
+      updateMask: { fieldPaths: [`entries.${seg(change.taskId)}`] },
+    });
+  }
+  writes.push({
+    update: { name: docName(`${base}/tasks/${change.taskId}`), fields: encodeFields(change.taskPatch) },
+    updateMask: { fieldPaths: Object.keys(change.taskPatch).map(seg) },
+    currentDocument: { exists: true },
+  });
+  const r = await api(':commit', { writes });
+  if (r.ok) return true;
+  if (r.status === 400 || r.status === 409 || r.status === 412) {
+    const status = r.json?.error?.status;
+    if (status === 'FAILED_PRECONDITION' || status === 'ABORTED' || r.status === 409) return false;
+  }
+  throw new Error(`Firestore write failed (${r.status} ${r.json?.error?.status || ''})`);
+}

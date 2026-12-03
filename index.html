@@ -1639,7 +1639,7 @@ function planLive(info) {
   const a = info.active;
   return {
     steps: info.rows.map(r => ({
-      label: liveLabel(r.task), name: r.task.name || 'Task',
+      id: r.task.id, label: liveLabel(r.task), name: r.task.name || 'Task',
       minutes: Math.max(1, Math.round((r.end - r.start) / 60000)), color: colorFor(r.task.cls),
     })),
     current: info.rows.indexOf(a),
@@ -1648,6 +1648,8 @@ function planLive(info) {
     startLabel: onBreak ? '' : fmtClock(a.start),
     finishLabel: onBreak ? '' : fmtClock(info.finishAt),
     onBreak,
+    // The Lock Screen's Done / +5 min buttons redo this plan on the server, in this time zone
+    tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(),
   };
 }
 

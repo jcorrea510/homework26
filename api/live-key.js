@@ -24,6 +24,7 @@ export default route(['GET', 'POST'], async (req) => {
         template: 'steps', icon: 'book.closed', accent_color: 'blue',
         total_steps: 2, current_step: 1, step_labels: ['Test', 'Done'], step_weights: [1, 1],
         state: 'Homework Hub test', subtitle: 'This card ends in a minute', progress: 0,
+        url_action: null, secondary_url_action: null,
         live_progress: true, start_date: Math.floor(now / 1000), end_date: Math.floor(now / 1000) + 60,
       },
     });

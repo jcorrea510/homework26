@@ -22,3 +22,17 @@ No keys, secrets or cron jobs: the push keys are made on first use and stored in
   signed in to your account. It hands off to a fresh copy of itself every 45 seconds
   (Vercel functions have a time limit) and stops when nothing is left.
 - During a break nothing is scheduled. Ending the break sends the new times.
+
+## Lock Screen buttons (Live Activity)
+
+With PushWard connected, the Lock Screen card has **Done** and **+5 min** buttons. They
+send a silent request to `api/live-action`, which makes the same change the app's own
+buttons make (in Firestore) and then refreshes the notifications and the card.
+
+- Needs the env var `FIREBASE_SERVICE_ACCOUNT` (Firebase → Project settings → Service
+  accounts → Generate new private key; paste the whole JSON). `GET /api/live-action`
+  answers `{ ready: true }` once it works.
+- The card carries a per-account token that can only do these two things to the task it
+  shows. Disconnecting PushWard forgets it.
+- `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- iOS treats these taps as best-effort, so now and then one may not go through.
