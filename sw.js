@@ -4,9 +4,11 @@
 // 2. Shows the schedule's notifications, including the ones the server pushes while
 //    the app is closed.
 
-// Filled in by `npm run assets` (the files in assets/, each with its hash).
-const VERSION = '9169dbfc';
-const ASSETS = ["assets/app.css?v=79d6fb922f","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+// Filled in by `npm run assets` (the files in assets/, each with its hash). VERSION is never
+// read: it changes whenever an asset does, so the browser sees a new worker and installs it.
+// eslint-disable-next-line no-unused-vars
+const VERSION = '02e2d5ae';
+const ASSETS = ["assets/app.css?v=45baf3d76a","assets/app.js?v=6eede101fd","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
 
 const SHELL = 'hh-shell';   // the page itself
 const FILES = 'hh-files';   // assets/name?v=hash: never change under the same name

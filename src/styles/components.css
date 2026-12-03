@@ -1,0 +1,130 @@
+/* Components: toasts, the sidebar and its tabs, the Add tab's slots, the to-do outliner,
+   chips, swatches and switches. */
+/* Toasts */
+#toast-wrap { position: fixed; right: 1rem; bottom: 1rem; z-index: 1200; display: flex; flex-direction: column; gap: .5rem; }
+.toast {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: .7rem .9rem; display: flex; align-items: center; gap: 1rem; font-size: .85rem;
+  box-shadow: 0 10px 34px rgba(0,0,0,.5); animation: toast-in .22s ease;
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.toast.out { opacity: 0; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
+
+/* History drawer */
+#history-tab {
+  position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 1100;
+  writing-mode: vertical-rl; padding: 1rem .45rem; border-radius: 12px 0 0 12px;
+  background: var(--panel-2); border: 1px solid var(--line); border-right: none;
+  font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: var(--muted);
+}
+#history-scrim { position: fixed; inset: 0; background: rgba(4,6,12,.55); z-index: 1140; }
+#history-drawer {
+  position: fixed; top: 0; right: 0; height: 100%; width: var(--drawer-w); max-width: 90vw;
+  background: var(--panel); border-left: 1px solid var(--line); z-index: 1150;
+  transform: translateX(100%); transition: transform .26s ease;
+  display: flex; flex-direction: column;
+}
+#history-drawer.open { transform: none; }
+#history-body summary { list-style: none; }
+#history-body summary::-webkit-details-marker { display: none; }
+
+/* Drawer tabs */
+.drawer-tab {
+  padding: .5rem .15rem; font-size: .72rem; font-weight: 600;
+  border-radius: 9px; color: var(--muted); background: transparent; white-space: nowrap;
+}
+.slot {
+  position: relative; padding: .5rem .65rem .55rem .8rem; border-radius: 11px;
+  background: var(--panel-2); border: 1px solid var(--line); overflow: hidden;
+  transition: border-color .22s ease, opacity .22s ease;
+}
+.slot::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--edge); transition: background .25s ease, box-shadow .25s ease;
+}
+.slot-label {
+  font-size: .56rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  display: flex; align-items: center; gap: .32rem; color: var(--muted);
+  transition: color .22s ease;
+}
+.slot-mark {
+  width: 12px; height: 12px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; flex: none;
+  border: 1.5px solid currentColor; font-size: 8px; line-height: 1;
+}
+.slot-value {
+  font-size: .8rem; font-weight: 600; margin-top: .18rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.slot.idle { opacity: .55; }
+.slot.idle .slot-value { color: var(--muted); font-weight: 500; }
+.slot.missing { border-color: var(--danger); }
+.slot.missing::before { background: var(--danger); box-shadow: 0 0 12px var(--danger); }
+.slot.missing .slot-label { color: var(--danger); }
+.slot.missing .slot-value { color: var(--danger); font-weight: 500; opacity: .8; }
+.slot.filled { border-color: var(--good); }
+.slot.filled::before { background: var(--good); box-shadow: 0 0 12px var(--good); }
+.slot.filled .slot-label { color: var(--good); }
+.slot.assumed::before { background: var(--warn); }
+.slot.assumed .slot-value { color: var(--muted); font-weight: 500; }
+.slot-pop { animation: slot-pop .28s ease; }
+@keyframes slot-pop { from { opacity: .3; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* Outliner */
+.todo-row { display: flex; align-items: flex-start; gap: .5rem; padding: .12rem .25rem; border-radius: 7px; }
+.todo-row:focus-within { background: var(--panel-2); }
+.todo-text {
+  flex: 1; min-width: 0; background: transparent; border: none; color: var(--text);
+  font-size: .875rem; line-height: 1.45; padding: .12rem 0;
+}
+.todo-text:focus { outline: none; }
+.todo-text::placeholder { color: var(--muted); opacity: .6; }
+.todo-row.parent > .todo-text { font-weight: 600; }
+.todo-row.done > .todo-text { text-decoration: line-through; color: var(--muted); }
+.todo-box {
+  flex: none; width: 15px; height: 15px; border-radius: 5px; margin-top: .28rem;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--edge); color: var(--on-good); transition: background .15s ease, border-color .15s ease;
+}
+.todo-box.on { background: var(--good); border-color: var(--good); }
+.todo-box.partial { border-color: var(--good); }
+.todo-box.partial::after { content: ''; width: 7px; height: 2px; border-radius: 2px; background: var(--good); }
+#todo-doc { position: relative; }
+.todo-grip {
+  flex: none; width: 13px; height: 16px; margin-top: .28rem; color: var(--muted);
+  opacity: 0; cursor: grab; touch-action: none; transition: opacity .15s ease;
+  display: flex; align-items: center; justify-content: center;
+}
+.todo-row:hover .todo-grip, .todo-row:focus-within .todo-grip { opacity: .65; }
+body.compact .todo-grip { opacity: .45; }
+.todo-row.dragging { opacity: .35; }
+.todo-row.dragging .todo-grip { cursor: grabbing; }
+.todo-drop {
+  position: absolute; height: 2px; right: 0; border-radius: 2px;
+  background: var(--accent); box-shadow: 0 0 8px var(--accent); pointer-events: none;
+}
+body.dragging-todo { user-select: none; }
+
+.chip {
+  display: inline-flex; align-items: baseline; gap: .35rem;
+  padding: .3rem .55rem; border-radius: 8px; font-size: .75rem;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.chip.assumed { border-style: dashed; }
+.chip b { font-weight: 600; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.drawer-tab.active { background: var(--panel-2); color: var(--text); }
+/* Inactive tabs stay rendered so an embedded player keeps going. */
+[data-panel].panel-off { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; }
+
+.swatch { width: 100%; height: 34px; border-radius: 9px; border: 2px solid var(--line); position: relative; }
+.swatch.active { border-color: var(--accent); }
+
+/* Toggle switch */
+.switch { width: 38px; height: 22px; border-radius: 999px; background: var(--edge); position: relative; flex: none; }
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--on-accent); transition: transform .18s ease;
+}
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(16px); }

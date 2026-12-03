@@ -1,0 +1,193 @@
+/* ================================================================== *
+ * Apple polish: Liquid Glass and iPhone / iPad fit
+ *
+ * Following Apple's guidance: glass is only for the controls and
+ * navigation that float above the page (Menu button, sidebar, popups,
+ * toasts, music player). The content cards stay solid in your theme
+ * colours. Buttons are capsules, nested corners stay concentric, touch
+ * targets are at least 44pt, everything respects the notch and home
+ * indicator, and Reduce Transparency gets solid surfaces.
+ * ================================================================== */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  --glass-tint: color-mix(in srgb, var(--panel) 62%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--panel) 82%, transparent);
+  --glass-edge: rgba(255,255,255,.13);
+  --glass-hi: rgba(255,255,255,.20);
+  --glass-shadow: 0 14px 44px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.22);
+  --glass-blur: blur(24px) saturate(185%);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+  min-height: 100vh; min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+body.theme-daylight, body.theme-paper {
+  --glass-tint: color-mix(in srgb, var(--panel) 66%, transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--panel) 86%, transparent);
+  --glass-edge: rgba(255,255,255,.75);
+  --glass-hi: rgba(255,255,255,.95);
+  --glass-shadow: 0 14px 40px rgba(25,35,60,.16), 0 2px 6px rgba(25,35,60,.08);
+}
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  body { --glass-tint: var(--panel); --glass-tint-strong: var(--panel); }
+}
+
+/* A soft glow in your accent colour behind everything, so the glass
+   has something to bend. Fixed, so it doesn't scroll away. */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70vmax 45vmax at 0% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%),
+    radial-gradient(60vmax 40vmax at 105% 105%, color-mix(in srgb, var(--good) 9%, transparent), transparent 65%);
+}
+
+/* Scroll edge: content fades under the status bar instead of
+   clashing with the clock and battery. Zero height without a notch. */
+body::after {
+  content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t);
+  z-index: 900; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+
+/* Page padding clears the notch, rounded corners and home indicator,
+   and leaves room for the floating Menu button at the bottom. */
+body > .max-w-6xl {
+  padding-top: max(2rem, calc(var(--safe-t) + 1.25rem));
+  padding-left: max(1rem, calc(var(--safe-l) + .75rem));
+  padding-right: max(1rem, calc(var(--safe-r) + .75rem));
+  padding-bottom: calc(6rem + var(--safe-b));
+}
+@media (min-width: 640px) {
+  body > .max-w-6xl {
+    padding-left: max(1.5rem, calc(var(--safe-l) + 1rem));
+    padding-right: max(1.5rem, calc(var(--safe-r) + 1rem));
+  }
+}
+
+/* The glass material */
+.icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, #tabbar {
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+/* Text-heavy glass gets a thicker tint, so small text stays readable */
+.modal-content, #history-drawer { background: var(--glass-tint-strong); }
+
+/* Content cards: solid, a little rounder, with a hairline highlight */
+.panel { border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+body.compact .panel { border-radius: 22px; }
+
+/* Capsule buttons (not the stacked day tabs on the phone planner) */
+body button.rounded-xl:not(.leading-tight), body button.rounded-lg:not(.leading-tight),
+.amb-btn, .seg, .drawer-tab { border-radius: 999px; }
+.mini-ctl, .round-btn { border-radius: 50%; }
+body button { touch-action: manipulation; }
+button[style*="background:var(--accent)"]:not(.rounded-full) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+button[style*="background:var(--good)"]:not(.rounded-full) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--good) 28%, transparent);
+}
+.field { border-radius: 12px; }
+/* Each theme's own text colour on its accent and green buttons */
+button[style*="background:var(--accent)"]:not(.rounded-full) { color: var(--on-accent); }
+button[style*="background:var(--good)"]:not(.rounded-full) { color: var(--on-good); }
+.bar { background: color-mix(in srgb, var(--text) 14%, transparent); }
+
+/* Segmented controls: a capsule track with a raised selection */
+.drawer-tab.active, .seg.active {
+  background: var(--panel); color: var(--text);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 2px 8px rgba(0,0,0,.22);
+}
+#history-drawer .grid.grid-cols-3.rounded-xl { border-radius: 22px; }
+.seg { padding: .5rem 0; }
+
+/* iOS-sized switches */
+.switch { width: 46px; height: 28px; }
+.switch::after { top: 2px; left: 2px; width: 24px; height: 24px; box-shadow: 0 2px 5px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,1.4,.6,1); }
+.switch.on::after { transform: translateX(18px); }
+
+
+/* Sidebar floats inset from the edges on iPad and laptop */
+#history-drawer {
+  top: 12px; right: calc(12px + var(--safe-r)); bottom: 12px; height: auto;
+  border-radius: 28px; transform: translateX(calc(100% + 24px));
+}
+#history-drawer.open { transform: none; }
+body.pinned { padding-right: calc(var(--drawer-w) + 12px); }
+body.pinned #history-drawer { box-shadow: inset 0 1px 0 var(--glass-hi); }
+body.pinned #focus-overlay { right: calc(var(--drawer-w) + 12px); }
+#history-scrim { background: rgba(4,6,12,.35); }
+/* Full-screen sheet on the phone */
+body.compact #history-drawer {
+  top: 0; right: 0; bottom: 0; width: 100%; max-width: 100%;
+  border-radius: 0; border: none; transform: translateX(100%);
+  padding-top: var(--safe-t); padding-bottom: var(--safe-b);
+  padding-left: var(--safe-l); padding-right: var(--safe-r);
+}
+body.compact #history-drawer.open { transform: none; }
+#history-drawer > .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.round-btn {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text); box-shadow: inset 0 1px 0 var(--glass-hi);
+}
+
+/* Toasts: bottom corner on wide screens, a banner up top on the phone */
+#toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b)); align-items: flex-end; }
+body.has-mini #toast-wrap { bottom: calc(1rem + var(--safe-b)); }
+.toast { border-radius: 18px; padding: .75rem 1rem; }
+body.compact #toast-wrap {
+  top: calc(var(--safe-t) + .5rem); bottom: auto; left: .75rem; right: .75rem; align-items: stretch;
+}
+body.compact .toast { animation-name: toast-down; }
+@keyframes toast-down { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+
+/* Popups */
+.modal-overlay {
+  background: rgba(4,6,12,.42);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  padding: calc(1rem + var(--safe-t)) calc(1rem + var(--safe-r)) calc(1rem + var(--safe-b)) calc(1rem + var(--safe-l));
+}
+.modal-content { border-radius: 28px; max-height: 100%; overflow-y: auto; }
+
+/* Music player */
+#mini-player { border-radius: 22px; left: calc(1rem + var(--safe-l)); bottom: calc(1rem + var(--safe-b)); }
+body.compact #mini-player { left: calc(.75rem + var(--safe-l)); right: calc(.75rem + var(--safe-r)); bottom: calc(.75rem + var(--safe-b)); }
+.mini-ctl { width: 36px; height: 36px; background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
+
+/* Focus mode clears the notch and home indicator too */
+#focus-overlay {
+  padding: calc(2rem + var(--safe-t)) calc(1.25rem + var(--safe-r)) calc(2rem + var(--safe-b)) calc(1.25rem + var(--safe-l));
+  overflow-y: auto;
+}
+#focus-overlay::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60vmax 40vmax at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+}
+
+/* Touch screens: 44pt targets, and 16px inputs so iOS doesn't zoom in */
+@media (pointer: coarse) {
+  #focus-done, #focus-minus, #focus-plus, #focus-break, .drawer-tab, .seg, .amb-btn { min-height: 44px; }
+  #deflen-down, #deflen-up { width: 40px; height: 40px; }
+  .round-btn { width: 40px; height: 40px; }
+  #focus-exit { padding: .75rem 1.25rem; }
+  input, select, textarea { font-size: 16px !important; }
+  ::-webkit-scrollbar { display: none; }
+}
+
+
+
+/* Tonight rows: capsule time stepper; on the phone drop "min" so names fit */
+span.stepper { border-radius: 999px; padding: 0 .15rem; }
+body.compact .tonight-row { gap: .6rem; }
+body.compact .min-label { display: none; }
+@media (pointer: coarse) {
+  .done-btn, .remove-btn, .t-minus, .t-plus { position: relative; }
+  .done-btn::after, .remove-btn::after { content: ''; position: absolute; inset: -12px; }
+  .t-minus, .t-plus { padding: .45rem .4rem; }
+}

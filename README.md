@@ -1,7 +1,8 @@
 # Homework Hub
 
-`index.html` is the whole app. The `api/` folder adds schedule notifications
-that arrive even when the app is closed.
+A homework planner that runs in the browser and installs to the home screen. The page is
+`index.html` with its code in `src/app/` and styles in `src/styles/`, prebuilt into `assets/`.
+The `api/` folder adds schedule notifications that arrive even when the app is closed.
 
 ## Setup (one time)
 
@@ -17,8 +18,19 @@ No keys, secrets or cron jobs: the push keys are made on first use and stored in
 
 The page, its styles, Firebase and the font are cached on the device by `sw.js`, and the
 last-known tasks and schedule are kept in localStorage, so the app opens showing them at once
-and swaps in the live data a moment later. After changing Tailwind classes in `index.html`,
-run `npm install` once, then `npm run assets` (see CLAUDE.md).
+and swaps in the live data a moment later.
+
+## Working on it
+
+```
+npm install          # once
+npm run assets       # rebuild assets/ after changing src/ or Tailwind classes in index.html
+npm run lint         # ESLint
+npm test             # the app in jsdom with a fake Firebase, plus a check of assets/
+```
+
+Commit `assets/`, `index.html` and `sw.js` together after `npm run assets`: Vercel serves
+the repo as it is, with no build step. CLAUDE.md says where each part of the app lives.
 
 ## How it works
 
@@ -41,7 +53,8 @@ buttons make (in Firestore) and then refreshes the notifications and the card.
   answers `{ ready: true }` once it works.
 - The card carries a per-account token that can only do these two things to the task it
   shows. Disconnecting PushWard forgets it.
-- `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- `api/_schedule.js` mirrors the app's schedule rules (`src/app/schedule-engine.js` and the
+  others listed in CLAUDE.md); change both together.
 - Tapping the card opens the site in Safari. iOS has no way for a Live Activity to open a Home
   Screen web app (`webapp://` was tried and only opened PushWard); a native app would be needed.
 - iOS treats these taps as best-effort, so now and then one may not go through.

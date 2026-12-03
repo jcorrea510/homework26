@@ -1,0 +1,25 @@
+/* The mini player and the Music tab. */
+/* Mini player */
+#mini-player {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 1120; width: 360px; max-width: calc(100vw - 2rem);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: .7rem .8rem; box-shadow: 0 10px 34px rgba(0,0,0,.45);
+  animation: toast-in .22s ease;
+}
+#mini-player.hidden { display: none; }
+.mini-ctl {
+  width: 30px; height: 30px; border-radius: 9px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+}
+.mini-ctl:disabled { opacity: .3; }
+#mini-track { height: 5px; }
+body.has-mini #toast-wrap { bottom: 6.5rem; }
+body.compact #mini-player { left: .75rem; right: .75rem; width: auto; max-width: none; }
+body.compact.has-mini #history-tab { bottom: 9.5rem; }
+
+/* Music */
+#music-frame iframe { width: 100%; border: 0; border-radius: 12px; }
+.amb-btn { flex: 1; padding: .6rem 0; border-radius: 10px; font-size: .78rem; font-weight: 600;
+           background: var(--panel-2); border: 1px solid var(--line); }
+.amb-btn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }

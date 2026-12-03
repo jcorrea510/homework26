@@ -1,0 +1,202 @@
+/* ================================================================== *
+ * App chrome: top bar, large title, iPhone tab bar, grouped lists,
+ * and one control height everywhere so rows line up.
+ * ================================================================== */
+body { --ctl-h: 36px; --bar-h: 52px; }
+@media (pointer: coarse) { body { --ctl-h: 44px; } }
+body::after { display: none; }   /* the top bar handles the status bar now */
+button, #tabbar, #topbar { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* Top bar: transparent at the top, glass once you scroll */
+#topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 950;
+  padding-top: var(--safe-t);
+  border-bottom: 1px solid transparent;
+  transition: background-color .2s ease, border-color .2s ease;
+}
+body.scrolled #topbar {
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-bottom-color: color-mix(in srgb, var(--text) 9%, transparent);
+}
+body.pinned #topbar { right: calc(var(--drawer-w) + 12px); }
+.topbar-inner {
+  position: relative; max-width: 72rem; margin: 0 auto; height: var(--bar-h);
+  display: flex; align-items: center; gap: .75rem;
+  padding: 0 max(1rem, calc(var(--safe-r) + .75rem)) 0 max(1rem, calc(var(--safe-l) + .75rem));
+}
+@media (min-width: 640px) {
+  .topbar-inner { padding: 0 max(1.5rem, calc(var(--safe-r) + 1rem)) 0 max(1.5rem, calc(var(--safe-l) + 1rem)); }
+}
+#topbar-title {
+  font-size: 17px; font-weight: 650; letter-spacing: -.01em;
+  opacity: 0; transition: opacity .2s ease; pointer-events: none;
+}
+body.compact #topbar-title { position: absolute; left: 0; right: 0; text-align: center; }
+body.scrolled #topbar-title { opacity: 1; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: .6rem; position: relative; }
+
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#topbar #history-tab {
+  position: static; transform: none; writing-mode: horizontal-tb; padding: 0;
+  width: 36px; height: 36px; border-radius: 50%; display: inline-flex;
+}
+body.compact #topbar #history-tab { display: none; }
+.auth-btn {
+  height: 34px; padding: 0 1rem; border-radius: 999px; font-size: .85rem; font-weight: 600;
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
+}
+.auth-btn.avatar {
+  width: 36px; height: 36px; padding: 0; font-size: 15px; font-weight: 650;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 80%, white), var(--accent));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+@media (pointer: coarse) {
+  .icon-btn, #topbar #history-tab, .auth-btn.avatar { width: 40px; height: 40px; }
+  .auth-btn { height: 40px; }
+}
+
+/* Large title */
+body > .max-w-6xl { padding-top: calc(var(--safe-t) + var(--bar-h) + .25rem); }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .01em; margin-bottom: .1rem; }
+.large-title { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; }
+@media (min-width: 640px) { .large-title { font-size: 40px; } }
+
+/* Section headings and text buttons */
+section.panel h2, #week-head h2, section > .flex > h2 { font-size: 22px; letter-spacing: -.015em; }
+.text-btn {
+  color: var(--accent); font-size: 15px; font-weight: 600; background: none; border: 0;
+  padding: .35rem .5rem; margin: -.35rem -.5rem; border-radius: 10px;
+}
+@media (hover: hover) { .text-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+#week-toolbar .text-btn { margin: 0; }
+body.compact .text-xs { font-size: 13px; line-height: 1.35; }
+
+/* One control height, so fields and buttons on a row always line up */
+#custom-task-input, #add-custom, #schedule-start-time-input, #current-time, #stop-schedule,
+#generate-schedule, #cmd-input, #cmd-run, #music-url, #music-save, #auth-email, #auth-password,
+#auth-submit-btn, #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel,
+#break-btn, .m-add-ctl, .sched-done, .sched-stepper {
+  height: var(--ctl-h); min-height: 0;
+}
+#add-custom, #current-time, #stop-schedule, #generate-schedule, #cmd-run, #music-save, #auth-submit-btn,
+#modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel, #break-btn, button.m-add-ctl, .sched-done {
+  display: inline-flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0;
+}
+#break-btn, #cmd-run, #auth-submit-btn { display: flex; }
+div.sched-stepper { border-radius: 999px; }
+.sched-stepper button { height: 100%; }
+.stepper { height: 30px; }
+.stepper > * { height: 100%; }
+@media (pointer: coarse) { .stepper { height: 34px; } }
+
+/* Schedule controls: start time on the left, actions on the right;
+   two full-width rows on the phone */
+#sched-controls { row-gap: .6rem; }
+body.compact #sched-controls { display: grid; grid-template-columns: 1fr; }
+body.compact #start-group { width: 100%; }
+body.compact #start-group input { flex: 1; min-width: 0; }
+body.compact #sched-actions { margin-left: 0; width: 100%; }
+body.compact #sched-actions > button:not(.hidden) { flex: 1; }
+
+/* Week planner header: text actions plus one joined week switcher */
+#week-toolbar { gap: 1rem; }
+.nav-group {
+  display: inline-flex; align-items: center; height: var(--ctl-h); padding: 3px;
+  border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line);
+}
+.nav-group button {
+  height: 100%; min-width: calc(var(--ctl-h) - 6px); padding: 0 .7rem; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 600; color: var(--text); background: transparent;
+}
+@media (hover: hover) { .nav-group button:hover { background: var(--panel); } }
+#week-toolbar .text-btn { font-size: 14px; }
+body.compact #week-head { row-gap: .5rem; }
+body.compact #week-toolbar { width: 100%; gap: .25rem; flex-wrap: nowrap; }
+body.compact #week-toolbar .text-btn { padding: .35rem .4rem; }
+body.compact .nav-group { margin-left: auto; }
+body.compact .nav-group button { padding: 0 .55rem; }
+@media (max-width: 360px) { body.compact #week-toolbar { flex-wrap: wrap; } }
+#page-header { margin-bottom: 1.25rem; }
+@media (min-width: 640px) { #page-header { margin-bottom: 1.75rem; } }
+
+/* Phone day picker: a segmented control */
+.day-seg { background: var(--panel-2); border: 1px solid var(--line); padding: 4px; border-radius: 18px; }
+.day-seg button { border-radius: 14px; padding: .45rem 0; }
+
+/* Tonight: an inset grouped list, like Reminders */
+#tonight-list:not(:empty) {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+}
+#tonight-list > li {
+  margin: 0 !important; background: transparent !important; border: 0 !important; border-radius: 0 !important;
+  position: relative; min-height: 52px; padding-top: .55rem; padding-bottom: .55rem;
+}
+#tonight-list > li + li::before {
+  content: ''; position: absolute; top: 0; right: 0; left: 2.9rem; height: 1px;
+  background: var(--line);
+}
+#tonight-list > li.sortable-chosen { background: var(--panel) !important; }
+
+/* Schedule: clean timeline rows, the current task as a highlighted card */
+#schedule-list > li.sched-row {
+  border: 0 !important; background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-radius: 14px;
+  min-height: 48px;
+}
+#schedule-list > li.sched-active { border-radius: 18px; border-width: 1.5px !important; }
+#schedule-list .sched-head { cursor: pointer; min-height: 32px; -webkit-user-select: none; user-select: none; }
+#schedule-list > li.sched-row.open { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
+#schedule-list .sched-more { animation: toast-in .2s ease; }
+#schedule-list .sched-undo { height: var(--ctl-h); display: inline-flex; align-items: center; justify-content: center; }
+
+/* Focus mode on the phone: Done on top, three equal buttons below */
+body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
+body.compact #focus-done { grid-column: 1 / -1; }
+
+/* iPhone menu: a glass button that expands into the sections */
+#tabbar { display: none; }
+body.compact #tabbar {
+  position: fixed; z-index: 1160;
+  right: calc(1rem + var(--safe-r)); bottom: calc(max(.75rem, var(--safe-b) - .25rem));
+  height: 58px; padding: 4px; border-radius: 999px;
+  display: flex; align-items: center; gap: 2px;
+}
+body.compact #tabbar { background: var(--glass-tint-strong); }
+#history-drawer button > span > span.text-xs { display: block; margin-top: .1rem; }
+.tab-items {
+  display: flex; align-items: center; gap: 2px; overflow: hidden;
+  max-width: 0; opacity: 0; pointer-events: none;
+  transition: max-width .38s cubic-bezier(.32,1.25,.5,1), opacity .2s ease;
+}
+#tabbar.expanded .tab-items { max-width: 290px; opacity: 1; pointer-events: auto; }
+#tabbar .tab-items button {
+  width: 66px; height: 50px; border-radius: 999px; color: var(--muted); flex: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+}
+#tabbar .tab-items button svg { width: 22px; height: 22px; }
+#tabbar .tab-items button.active { color: var(--accent); background: color-mix(in srgb, var(--text) 8%, transparent); }
+#tab-toggle {
+  width: 50px; height: 50px; border-radius: 50%; flex: none; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; position: relative;
+}
+#tab-toggle svg { width: 22px; height: 22px; position: absolute; transition: opacity .2s ease, transform .3s cubic-bezier(.32,1.25,.5,1); }
+#tab-toggle .ic-close { opacity: 0; transform: rotate(-90deg) scale(.6); }
+#tabbar.expanded #tab-toggle .ic-menu { opacity: 0; transform: rotate(90deg) scale(.6); }
+#tabbar.expanded #tab-toggle .ic-close { opacity: 1; transform: none; }
+#tabbar.expanded #tab-toggle { background: color-mix(in srgb, var(--text) 8%, transparent); }
+#tabbar button:active { transform: scale(.94); }
+body.compact > .max-w-6xl { padding-bottom: calc(6rem + var(--safe-b)); }
+body.compact #history-drawer > .overflow-y-auto { padding-bottom: calc(6.5rem + var(--safe-b)); }
+body.compact #drawer-title { font-size: 34px; font-weight: 800; letter-spacing: -.025em; }
+body.compact .drawer-tab[data-tab="add"], body.compact .drawer-tab[data-tab="todo"],
+body.compact .drawer-tab[data-tab="history"] { display: none; }
+body.compact #history-drawer[data-tab="add"] #drawer-seg, body.compact #history-drawer[data-tab="todo"] #drawer-seg,
+body.compact #history-drawer[data-tab="history"] #drawer-seg { display: none; }
+body.compact #mini-player { bottom: calc(max(.75rem, var(--safe-b) - .25rem) + 68px); }
+body.compact #focus-overlay { z-index: 1300; }

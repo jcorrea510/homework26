@@ -1,3 +1,18 @@
+/* Everything in assets/app.css, in cascade order. The app's own styles come first and
+   Tailwind after them, the order the page has always used (the Play CDN injected Tailwind
+   after the page's <style>), so a Tailwind class on an element still wins over these.
+   Built by npm run assets; @import must stay at the top of this file. */
+@import './styles/fonts.css';
+@import './styles/themes.css';
+@import './styles/base.css';
+@import './styles/components.css';
+@import './styles/focus.css';
+@import './styles/music.css';
+@import './styles/compact.css';
+@import './styles/glass.css';
+@import './styles/layout.css';
+@import './styles/a11y.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

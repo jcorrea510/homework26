@@ -1,14 +1,47 @@
 # Homework Hub
 
-- `index.html` is the app. It uses Tailwind classes, but there is no Tailwind script in the page:
-  the CSS is prebuilt into `assets/app.css`. **After adding or changing Tailwind classes in
-  `index.html`, run `npm install` (once) and `npm run assets`, and commit `assets/`, `index.html`
-  and `sw.js` together.** A class not in `assets/app.css` silently does nothing.
-- `npm run assets` also bundles Firebase (`src/firebase.js` → `assets/firebase.js`), copies
-  Sortable and the Inter font, and stamps each file's hash (`?v=`) into `index.html` and `sw.js`.
-  To use another Firebase function, export it from `src/firebase.js` and rebuild.
-- `sw.js` opens the app from the device's cache and refreshes the page in the background; the
+A static web app (Vercel serves the repo as-is, with no build step there) plus a few Vercel
+functions in `api/`. Everything the browser loads is prebuilt into `assets/` and **committed**.
+
+## Where things live
+
+- `index.html`: the page markup, a tiny inline script that sets the theme and phone layout
+  before first paint (keep it inline), and the `<link>`/`<script>` tags for `assets/`.
+- `src/app/*.js`: the app, as ES modules. `main.js` is the entry: it starts each part in
+  order, wires the page's buttons and boots. Each module opens with a comment saying what it owns.
+- `src/app/state.js`: shared mutable state, as properties of one object `S` (`S.settings`,
+  `S.tasksCache`, `S.userId`, ...). Read and write it as `S.name`; an imported binding can't be
+  reassigned. State that one module uses stays private to it, and a value one module owns and
+  others only read is exported from its owner as a `let` (ES imports are live).
+- Modules only declare things. Anything that must run at startup is an `init...()` function
+  that `main.js` calls, in the order the app has always started. Don't add top-level statements
+  that call into other modules (import cycles make their order fragile).
+- `src/firebase.js` is the only place Firebase is imported from; app modules import
+  `'../firebase.js'`. To use another Firebase function, export it there and rebuild.
+- `src/styles/*.css`: the app's CSS, pulled into `src/tailwind.css` with `@import` before the
+  Tailwind layers. Keep that order: app styles first, Tailwind classes after (they win).
+- `sw.js`: opens the app from the device's cache and refreshes the page in the background; the
   new version shows from the next open (a toast offers it right away).
+- `api/_schedule.js` mirrors the schedule rules in `src/app/schedule-engine.js`
+  (`computeSchedule`), `schedule-actions.js` (`setTaskDone`), `helpers.js` (`stepMinutes`) and
+  `notifications.js` (`planLive`, `planPushItems`). Change both sides together.
+
+## Build, lint, test
+
+- `npm run assets` (or `npm run build`) rebuilds `assets/`: `app.css` (app styles + Tailwind
+  classes found in `index.html` and `src/app/**/*.js`), `app.js` (+ `app.js.map`),
+  `firebase.js`, `sortable.js`, `inter.woff2`, and stamps each file's hash (`?v=`) into
+  `index.html` and `sw.js`. **After any change under `src/`, or to Tailwind classes in
+  `index.html`, run it and commit `assets/`, `index.html` and `sw.js` together.** A Tailwind
+  class that isn't in `assets/app.css` silently does nothing.
+- `npm run lint`: ESLint. Its `no-undef` catches a name a module uses without importing it.
+- `npm test`: `tests/smoke.test.mjs` runs the real app in jsdom against a fake Firebase, and
+  `tests/build.test.mjs` checks the committed `assets/` match their stamps. See `tests/README.md`.
+- `node_modules` comes from `npm install` (once).
+
+## Behaviour to keep
+
 - On open the app shows the last-known data saved in localStorage (`hh-snapshot-v1`), then
   the live Firestore data replaces it. Nothing is sent to the server until the live data is in.
-- `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- Data lives under `artifacts/default-app-id/users/{uid}/...` (`appId` in `config.js`);
+  `api/_fire.js` uses the same id.

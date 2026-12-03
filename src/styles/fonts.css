@@ -1,0 +1,8 @@
+/* The Inter font, served from assets/ (npm run assets stamps its ?v= hash). */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(inter.woff2) format('woff2');
+}
