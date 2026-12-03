@@ -179,10 +179,18 @@ export async function ensureActivity(key) {
   return pushward(key, 'POST', '/activities', { ...opts, name: 'Tonight' });
 }
 
-/** Where tapping the card goes: the site (iOS can only open it in Safari). */
+/** The site's address (the buttons post to it). */
 function siteUrl() {
   const host = process.env.SITE_HOST || process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return host ? `https://${host.replace(/^https?:\/\//, '')}/` : null;
+}
+
+/** Where tapping the card goes. A plain https link always opens Safari; iOS 26 is reported to
+    open an installed Home Screen web app for webapp://<its address> (not documented by Apple).
+    LIVE_TAP=safari in Vercel goes back to the plain link. */
+function tapUrl(site) {
+  if (!site) return null;
+  return process.env.LIVE_TAP === 'safari' ? site : site.replace(/^https:/, 'webapp:');
 }
 
 const clip = (v, n) => String(v ?? '').slice(0, n);
@@ -199,14 +207,15 @@ export function liveView(d, now = Date.now(), actionToken = null) {
   const pending = !d.onBreak && d.activeStart > now + 5000;
   const counting = !d.onBreak && !pending && d.activeEnd > 0;
   const url = siteUrl();
+  const tap = tapUrl(url);
   const buttons = !!(url && actionToken && active.id);
   const sig = JSON.stringify([d.steps.map(s => [s.label, s.name, s.minutes, s.color]), cur, pending,
     counting ? [d.activeStart, d.activeEnd] : null, d.onBreak, d.finishLabel, d.startLabel,
-    buttons ? ['v2', active.id, actionToken] : null]);
+    buttons ? ['v2', active.id, actionToken] : null, tap]);
   const elapsed = counting ? Math.min(1, Math.max(0, (now - d.activeStart) / Math.max(1, d.activeEnd - d.activeStart))) : 0;
   const content = {
     template: 'steps',
-    icon: 'book.closed',
+    icon: d.onBreak ? 'cup.and.saucer.fill' : pending ? 'clock' : 'book.closed',
     accent_color: /^#[0-9a-f]{6}$/i.test(active.color || '') ? active.color : 'blue',
     total_steps: n,
     current_step: pending ? 0 : cur + 1,
@@ -219,7 +228,7 @@ export function liveView(d, now = Date.now(), actionToken = null) {
     start_date: counting ? Math.floor(d.activeStart / 1000) : null,
     end_date: counting ? Math.floor(d.activeEnd / 1000) : null,
   };
-  if (url) content.tap_action = { url, foreground: true };
+  if (tap) content.tap_action = { url: tap, foreground: true };
   // Done and +5 min: silent requests from the card to api/live-action (no app opens).
   // Each names the task the card shows, so a stale card or a double tap can't skip ahead.
   const button = (a, title, icon) => ({
@@ -256,6 +265,11 @@ export async function syncLive(uid, now = Date.now()) {
   let r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
   if (r.status === 404) {                       // deleted on PushWard's side: make it again
     await ensureActivity(row.key);
+    r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
+  }
+  if ((r.status === 400 || r.status === 422) && /^webapp:/.test(view.content.tap_action?.url || '')) {
+    // PushWard refused the web app link: keep the card working with the plain one
+    view.content.tap_action = { url: siteUrl(), foreground: true };
     r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
   }
   if (r.ok) await sql`UPDATE hh_live SET sent_sig = ${view.sig}, updated_at = now() WHERE uid = ${uid}`;

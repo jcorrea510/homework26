@@ -42,4 +42,6 @@ buttons make (in Firestore) and then refreshes the notifications and the card.
 - The card carries a per-account token that can only do these two things to the task it
   shows. Disconnecting PushWard forgets it.
 - `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- Tapping the card opens `webapp://<site>/`, which iOS 26 is reported to open in the Home Screen
+  app (Apple doesn't document it). Set `LIVE_TAP=safari` in Vercel to go back to the plain link.
 - iOS treats these taps as best-effort, so now and then one may not go through.
