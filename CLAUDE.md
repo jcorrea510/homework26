@@ -25,7 +25,7 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
 
 ## Build, lint, test
 
-- `npm run assets` (or `npm run build`) rebuilds `assets/`: `app.css` (app styles + Tailwind
+- `npm run assets` rebuilds `assets/`: `app.css` (app styles + Tailwind
   classes found in `index.html` and `src/app/**/*.js`), `app.js` (+ `app.js.map`),
   `firebase.js`, `sortable.js`, `inter.woff2`, and stamps each file's hash (`?v=`) into
   `index.html` and `sw.js`. **After any change under `src/`, or to Tailwind classes in
@@ -35,6 +35,7 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
 - `npm test`: `tests/smoke.test.mjs` runs the real app in jsdom against a fake Firebase, and
   `tests/build.test.mjs` checks the committed `assets/` match their stamps. See `tests/README.md`.
 - `node_modules` comes from `npm install` (once).
+- Don't add a `build` script to package.json: Vercel would run it, and `src/` isn't uploaded (`.vercelignore`), so the deploy fails.
 
 ## Behaviour to keep
 
