@@ -38,7 +38,20 @@ function serviceAccount() {
   const shape = raw.startsWith('{') ? 'starts with { but is not valid JSON (cut off?)'
     : raw.startsWith('"') ? 'is in quotes but is not valid JSON' : 'is not JSON';
   const keys = (raw.match(/"private_key"/g) || []).length;
-  throw new HttpError(503, `FIREBASE_SERVICE_ACCOUNT ${shape} (${raw.length} characters, ${keys} private_key field${keys === 1 ? '' : 's'}).`);
+  // Where it breaks, as a position and the kind of character there (never the text itself)
+  let where = '';
+  const target = first || raw;
+  try { JSON.parse(target); } catch (e) {
+    const m = String(e.message).match(/position (\d+)/);
+    if (m) {
+      const pos = +m[1], ch = target[pos] ?? '';
+      const kind = ch === '' ? 'the end' : /\s/.test(ch) ? (ch === '\n' || ch === '\r' ? 'a line break' : 'a space or tab')
+        : /["'‘’“”]/.test(ch) ? (ch === '"' ? 'a straight quote' : 'a curly or single quote')
+        : /[{}[\],:]/.test(ch) ? `"${ch}"` : /\\/.test(ch) ? 'a backslash' : 'a letter or digit';
+      where = `, breaks at character ${pos} of ${target.length} at ${kind}`;
+    }
+  }
+  throw new HttpError(503, `FIREBASE_SERVICE_ACCOUNT ${shape} (${raw.length} characters, ${keys} private_key field${keys === 1 ? '' : 's'}, first {...} ${first ? first.length + ' long' : 'never closes'}${where}).`);
 }
 
 /** The first complete top-level {...} in the text, or null. */
