@@ -22,9 +22,6 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
   Tailwind layers. Keep that order: app styles first, Tailwind classes after (they win).
 - `sw.js`: opens the app from the device's cache and refreshes the page in the background; the
   new version shows from the next open (a toast offers it right away).
-- `api/_schedule.js` mirrors the schedule rules in `src/app/schedule-engine.js`
-  (`computeSchedule`), `schedule-actions.js` (`setTaskDone`), `helpers.js` (`stepMinutes`) and
-  `notifications.js` (`planLive`, `planPushItems`). Change both sides together.
 
 ## Build, lint, test
 
@@ -45,3 +42,6 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
   the live Firestore data replaces it. Nothing is sent to the server until the live data is in.
 - Data lives under `artifacts/default-app-id/users/{uid}/...` (`appId` in `config.js`);
   `api/_fire.js` uses the same id.
+- The schedule rules live in `shared/schedule.js` (pure module; `api/_schedule.js` re-exports it).
+  Until the app imports it, the page keeps its own copy: change both together.
+  `node --test tests/server` checks the server and compares the module with the original page engine.

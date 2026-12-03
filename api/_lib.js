@@ -23,6 +23,7 @@ const googleKeys = createRemoteJWKSet(new URL(
 export const deps = {
   sql: null,
   waitUntil,
+  fetch: (...a) => fetch(...a),   // PushWard calls go through this
   async verifyUser(token) {
     const { payload } = await jwtVerify(token, googleKeys, {
       issuer: `https://securetoken.google.com/${FIREBASE_PROJECT}`,
@@ -148,7 +149,7 @@ export const LIVE_SLUG = 'homework-hub';
 const PUSHWARD = 'https://api.pushward.app';
 
 export async function pushward(key, method, path, body) {
-  const r = await fetch(PUSHWARD + path, {
+  const r = await deps.fetch(PUSHWARD + path, {
     method,
     headers: {
       Authorization: `Bearer ${key}`,
@@ -295,15 +296,23 @@ function validTz(tz) {
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return ''; }
 }
 
-const MAX_ITEMS = 40;
+// A plan has at most a start, plus a warning and a time's up per task, so this
+// leaves room for a long night; the earliest ones are kept if there are more.
+export const MAX_ITEMS = 100;
 export const MAX_AHEAD_MS = 18 * 3600 * 1000;
+/** Kinds the app may queue (shared/schedule.js planPushItems); anything else is a plain 'push'. 'live' is server-only. */
+const PUSH_KINDS = ['start', 'warn', 'end', 'break'];
 
 /** Keeps only well-formed upcoming notifications, ready for the queue. */
 export function cleanItems(raw, now = Date.now()) {
   return raw.filter(i => Number.isFinite(i?.at) && i.at > now - 60000 && i.at < now + MAX_AHEAD_MS
-    && typeof i.title === 'string' && typeof i.body === 'string')
+    && typeof i.title === 'string' && i.title.trim() !== '' && typeof i.body === 'string')
+    .sort((a, b) => a.at - b.at)
     .slice(0, MAX_ITEMS)
-    .map(i => ({ at: new Date(i.at).toISOString(), title: i.title.slice(0, 80), body: i.body.slice(0, 200) }));
+    .map(i => ({
+      at: new Date(i.at).toISOString(), title: i.title.slice(0, 80), body: i.body.slice(0, 200),
+      kind: PUSH_KINDS.includes(i.kind) ? i.kind : 'push',
+    }));
 }
 
 /**

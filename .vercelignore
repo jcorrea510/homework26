@@ -4,3 +4,4 @@ tests/
 tailwind.config.cjs
 eslint.config.js
 node_modules/
+tests/

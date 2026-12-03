@@ -7,6 +7,7 @@
 // logged or sent anywhere but Google's token endpoint.
 import { importPKCS8, SignJWT } from 'jose';
 import { HttpError } from './_lib.js';
+import { normalizeNotify } from './_schedule.js';
 
 const PROJECT = 'thelog26hw';
 const APP_ID = 'default-app-id';   // index.html uses this when no __app_id is set
@@ -160,7 +161,7 @@ const userPath = uid => {
 };
 const docName = rel => `projects/${PROJECT}/databases/(default)/documents/${rel}`;
 
-/** Everything a button needs: tonight's tasks, the schedule doc and the user's default length. */
+/** Everything a button needs: tonight's tasks, the schedule doc, the user's default length and notification settings. */
 export async function loadState(uid) {
   const base = userPath(uid);
   const [settings, schedule, tasks] = await Promise.all([
@@ -179,6 +180,7 @@ export async function loadState(uid) {
   const d = schedule.ok ? decodeFields(schedule.json.fields) : {};
   return {
     defaultMinutes: Number(s.defaultMinutes) || 30,
+    notify: normalizeNotify(s.notify),   // settings.notify, untrusted: unknown keys dropped, defaults filled in
     meta: {
       startAt: d.startAt ?? null, shiftMs: d.shiftMs || 0,
       breakStartedAt: d.breakStartedAt ?? null, completions: d.completions || {},
