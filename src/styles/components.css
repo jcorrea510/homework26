@@ -1,5 +1,5 @@
-/* Components: toasts, the sidebar and its tabs, the Add tab's slots, the to-do outliner,
-   chips, swatches and switches. */
+/* Components: toasts, the Add tab's slots, the to-do outliner and chips.
+   (The sidebar, tab bar, switches and Settings rows are in menu.css.) */
 /* Toasts */
 #toast-wrap { position: fixed; right: 1rem; bottom: 1rem; z-index: 1200; display: flex; flex-direction: column; gap: .5rem; }
 .toast {
@@ -10,29 +10,6 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .toast.out { opacity: 0; transform: translateY(10px); transition: opacity .2s ease, transform .2s ease; }
 
-/* History drawer */
-#history-tab {
-  position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 1100;
-  writing-mode: vertical-rl; padding: 1rem .45rem; border-radius: 12px 0 0 12px;
-  background: var(--panel-2); border: 1px solid var(--line); border-right: none;
-  font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: var(--muted);
-}
-#history-scrim { position: fixed; inset: 0; background: rgba(4,6,12,.55); z-index: 1140; }
-#history-drawer {
-  position: fixed; top: 0; right: 0; height: 100%; width: var(--drawer-w); max-width: 90vw;
-  background: var(--panel); border-left: 1px solid var(--line); z-index: 1150;
-  transform: translateX(100%); transition: transform .26s ease;
-  display: flex; flex-direction: column;
-}
-#history-drawer.open { transform: none; }
-#history-body summary { list-style: none; }
-#history-body summary::-webkit-details-marker { display: none; }
-
-/* Drawer tabs */
-.drawer-tab {
-  padding: .5rem .15rem; font-size: .72rem; font-weight: 600;
-  border-radius: 9px; color: var(--muted); background: transparent; white-space: nowrap;
-}
 .slot {
   position: relative; padding: .5rem .65rem .55rem .8rem; border-radius: 11px;
   background: var(--panel-2); border: 1px solid var(--line); overflow: hidden;
@@ -113,18 +90,3 @@ body.dragging-todo { user-select: none; }
 .chip.assumed { border-style: dashed; }
 .chip b { font-weight: 600; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.drawer-tab.active { background: var(--panel-2); color: var(--text); }
-/* Inactive tabs stay rendered so an embedded player keeps going. */
-[data-panel].panel-off { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; }
-
-.swatch { width: 100%; height: 34px; border-radius: 9px; border: 2px solid var(--line); position: relative; }
-.swatch.active { border-color: var(--accent); }
-
-/* Toggle switch */
-.switch { width: 38px; height: 22px; border-radius: 999px; background: var(--edge); position: relative; flex: none; }
-.switch::after {
-  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
-  border-radius: 50%; background: var(--on-accent); transition: transform .18s ease;
-}
-.switch.on { background: var(--accent); }
-.switch.on::after { transform: translateX(16px); }

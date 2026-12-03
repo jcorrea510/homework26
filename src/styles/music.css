@@ -16,7 +16,6 @@
 #mini-track { height: 5px; }
 body.has-mini #toast-wrap { bottom: 6.5rem; }
 body.compact #mini-player { left: .75rem; right: .75rem; width: auto; max-width: none; }
-body.compact.has-mini #history-tab { bottom: 9.5rem; }
 
 /* Music */
 #music-frame iframe { width: 100%; border: 0; border-radius: 12px; }

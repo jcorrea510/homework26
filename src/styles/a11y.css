@@ -1,9 +1,9 @@
 /* Accessibility settings */
 @media (prefers-reduced-transparency: reduce) {
-  .icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, .modal-overlay, #tabbar, body.scrolled #topbar {
+  .icon-btn, .toast, #mini-player, .modal-content, .modal-overlay, body.scrolled #topbar {
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
-  .icon-btn, .toast, #mini-player, .modal-content, #history-drawer, .round-btn, #tabbar { background: var(--panel) !important; }
+  .icon-btn, .toast, #mini-player, .modal-content { background: var(--panel) !important; }
   body.scrolled #topbar { background: var(--bg) !important; }
   body::before, #focus-overlay::before { display: none; }
 }

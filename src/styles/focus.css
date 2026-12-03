@@ -9,7 +9,4 @@
 #focus-music-slot #mini-player {
   position: static; width: 100%; max-width: none; box-shadow: none; animation: none;
 }
-.seg { flex: 1; padding: .45rem 0; font-size: .75rem; font-weight: 600; border-radius: 8px;
-       color: var(--muted); background: transparent; }
-.seg.active { background: var(--panel); color: var(--text); }
 #focus-clock { font-size: clamp(4rem, 22vw, 9rem); font-weight: 800; line-height: 1; letter-spacing: -.04em; }

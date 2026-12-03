@@ -7,6 +7,9 @@
   store, adds a task through the Add box and the quick-task box, checks a task off, starts the
   schedule, uses the phone layout, and signs out. Every test also fails on any uncaught error or
   `console.error` from the page.
+- `menu.test.mjs`: the menu at phone and wide widths: the tab bar (Today, Upcoming, To-do, More,
+  +), the Add sheet, the sidebar's switcher and header buttons, pinning (1100px and up), the
+  layer order and what Escape closes, and that every Settings control still saves.
 - `build.test.mjs`: the committed build hangs together (stamps in `index.html` and `sw.js`
   match the files in `assets/`, `app.js` imports the `firebase.js` the page preloads). If it
   fails, run `npm run assets` and commit the result.
