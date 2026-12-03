@@ -43,6 +43,9 @@ functions in `api/`. Everything the browser loads is prebuilt into `assets/` and
   the live Firestore data replaces it. Nothing is sent to the server until the live data is in.
 - Data lives under `artifacts/default-app-id/users/{uid}/...` (`appId` in `config.js`);
   `api/_fire.js` uses the same id.
-- The schedule rules live in `shared/schedule.js` (pure module; `api/_schedule.js` re-exports it).
-  Until the app imports it, the page keeps its own copy: change both together.
-  `node --test tests/server` checks the server and compares the module with the original page engine.
+- The schedule rules live in `shared/schedule.js` (pure module; `api/_schedule.js` re-exports it,
+  and the app imports it through `src/app/schedule-engine.js` and `helpers.js`, which pass the
+  app's state in). One copy: change it there. `node --test tests/server` checks the server and
+  compares the module with the original page engine.
+- The push plan is sent when its inputs change (see `syncPushPlan` in `notifications.js`), never
+  just because time passed: a resend drops anything due within 30 seconds.

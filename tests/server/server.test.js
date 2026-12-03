@@ -13,6 +13,8 @@ import { deps, liveView, MAX_ITEMS, sql } from '../../api/_lib.js';
 import { fireDeps } from '../../api/_fire.js';
 import liveAction from '../../api/live-action.js';
 import pushPlan from '../../api/push-plan.js';
+import pushTest from '../../api/push-test.js';
+import pushUnsubscribe from '../../api/push-unsubscribe.js';
 import tick from '../../api/tick.js';
 
 const MIN = 60000;
@@ -52,6 +54,7 @@ describe('notification server', { skip }, () => {
 
   beforeEach(async () => {
     await sql`TRUNCATE hh_push_queue, hh_live, hh_push_subs, hh_runner`;
+    await sql`DELETE FROM hh_settings WHERE key LIKE 'push-test:%'`;
     pushward = makePushward();
     deps.fetch = pushward.fetch;
     firestore.docs.clear();
@@ -207,5 +210,76 @@ describe('notification server', { skip }, () => {
     ]);
     assert.deepEqual(await queue(), []);
     assert.deepEqual(kicks, [], 'nothing left: the runner stops');
+  });
+
+  /* --- This device: test notification and turning one device off (Settings › Notifications) --- */
+
+  const AUTH = { authorization: 'Bearer id-token' };
+  async function addDevices(...rows) {
+    for (const [endpoint, uid = UID] of rows) {
+      await sql`INSERT INTO hh_push_subs (endpoint, uid, p256dh, auth) VALUES (${endpoint}, ${uid}, 'k', 'x')`;
+    }
+  }
+  const endpoints = async () => (await sql`SELECT endpoint, uid FROM hh_push_subs ORDER BY endpoint`).map(r => `${r.uid} ${r.endpoint}`);
+
+  test('push-test sends one test to this device right away, and only one per 10 seconds', async () => {
+    await addDevices(['https://push.test/phone'], ['https://push.test/mac'], ['https://push.test/other', 'user_2']);
+    const r = await call(pushTest, { headers: AUTH, body: { endpoint: 'https://push.test/phone' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { sent: 1, gone: 0, failed: 0 });
+    assert.deepEqual(sent.map(s => [s.endpoint, s.title, s.tag]), [['https://push.test/phone', 'Test notification', 'hh-test']]);
+    assert.match(sent[0].body, /working/);
+
+    const again = await call(pushTest, { headers: AUTH, body: { endpoint: 'https://push.test/phone' } });
+    assert.equal(again.status, 429);
+    assert.equal(sent.length, 1, 'the second tap sends nothing');
+
+    // Ten seconds later it works again; without an endpoint it goes to every device on the account (not other accounts)
+    await sql`UPDATE hh_settings SET value = ${String(Date.now() - 11000)} WHERE key = ${'push-test:' + UID}`;
+    const all = await call(pushTest, { headers: AUTH, body: {} });
+    assert.deepEqual(all.body, { sent: 2, gone: 0, failed: 0 });
+    assert.deepEqual(sent.slice(1).map(s => s.endpoint).sort(), ['https://push.test/mac', 'https://push.test/phone']);
+  });
+
+  test('push-test: a device the push service dropped is forgotten; an unknown device says missing and uses no slot', async () => {
+    await addDevices(['https://push.test/old'], ['https://push.test/new']);
+    const unknown = await call(pushTest, { headers: AUTH, body: { endpoint: 'https://push.test/nope' } });
+    assert.deepEqual(unknown.body, { sent: 0, gone: 0, failed: 0, missing: true });
+    // Another account's device is unknown to this one, too
+    await addDevices(['https://push.test/theirs', 'user_2']);
+    const theirs = await call(pushTest, { headers: AUTH, body: { endpoint: 'https://push.test/theirs' } });
+    assert.equal(theirs.body.missing, true);
+
+    const send = deps.send;
+    deps.send = async sub => (sub.endpoint === 'https://push.test/old' ? 'gone' : 'ok');
+    try {
+      const r = await call(pushTest, { headers: AUTH, body: {} });
+      assert.deepEqual(r.body, { sent: 1, gone: 1, failed: 0 });
+    } finally { deps.send = send; }
+    assert.deepEqual(await endpoints(), [`${UID} https://push.test/new`, 'user_2 https://push.test/theirs']);
+
+    assert.equal((await call(pushTest, { body: {} })).status, 401);
+    assert.equal((await call(pushTest, { headers: AUTH, body: { endpoint: 'http://x' } })).status, 400);
+    assert.equal((await call(pushTest, { method: 'GET', headers: AUTH })).status, 405);
+  });
+
+  test('push-unsubscribe forgets only this device of this account', async () => {
+    await addDevices(['https://push.test/phone'], ['https://push.test/mac'], ['https://push.test/phone2', 'user_2']);
+    const r = await call(pushUnsubscribe, { headers: AUTH, body: { endpoint: 'https://push.test/phone' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body, { ok: true, removed: 1 });
+    // Someone else's device can't be removed with this account
+    const other = await call(pushUnsubscribe, { headers: AUTH, body: { endpoint: 'https://push.test/phone2' } });
+    assert.deepEqual(other.body, { ok: true, removed: 0 });
+    assert.deepEqual(await endpoints(), [`${UID} https://push.test/mac`, 'user_2 https://push.test/phone2']);
+
+    // The runner now only reaches the device that's still on
+    await sql`INSERT INTO hh_push_queue (uid, at, title, body, kind) VALUES (${UID}, now() - interval '1 second', '5 minutes left', 'Wrap up Math', 'warn')`;
+    await call(tick, { method: 'POST' });
+    await Promise.all(background.splice(0));
+    assert.deepEqual(sent.map(s => s.endpoint), ['https://push.test/mac']);
+
+    assert.equal((await call(pushUnsubscribe, { body: { endpoint: 'https://push.test/mac' } })).status, 401);
+    assert.equal((await call(pushUnsubscribe, { headers: AUTH, body: {} })).status, 400);
   });
 });

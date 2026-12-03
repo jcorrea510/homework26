@@ -44,8 +44,10 @@ export function pageHtml(file = at('index.html')) {
  *   html     page source (default index.html)
  *   css      put assets/app.css into the page (default true), so getComputedStyle sees
  *            the theme variables the way a browser would; jsdom doesn't fetch <link>s
+ *   setup    (window) => void, run after the browser stubs and before the app, to
+ *            replace one (say, Notification and push for the notification tests)
  */
-export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, fetch, html = pageHtml(), css = true } = {}) {
+export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, fetch, html = pageHtml(), css = true, setup } = {}) {
   const errors = [];
   const logs = [];
   const vc = new VirtualConsole();
@@ -66,6 +68,7 @@ export async function startApp({ bundle, seed = {}, width = 1280, storage = {}, 
   });
   const { window } = dom;
   installBrowserStubs(window, { width, fetch });
+  if (setup) setup(window);
   for (const [k, v] of Object.entries(storage)) window.localStorage.setItem(k, v);
   window.__FIREBASE_FAKE_SEED__ = seed;
 

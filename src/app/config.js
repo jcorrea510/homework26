@@ -1,5 +1,7 @@
 // Fixed configuration: the built-in courses and their colours, themes, default
-// settings, and the Firebase project. No imports, so anything can use it at load time.
+// settings, and the Firebase project. Its only import is shared/schedule.js, which
+// imports nothing, so anything can use it at load time.
+import { NOTIFY_DEFAULTS } from '../../shared/schedule.js';
 
 /* ------------------------------------------------------------------ *
  * Config
@@ -46,7 +48,10 @@ export const DEFAULT_SETTINGS = {
   focusMusic: true,
   focusWorked: true,
   focusClock: false,
-  lockTimer: false         // start a Clock timer through Shortcuts (iPhone Live Activity)
+  lockTimer: false,        // start a Clock timer through Shortcuts (iPhone Live Activity)
+  // Which schedule notifications to send, on every device (frozen; read it through
+  // currentNotify() in schedule-engine.js, which fills in anything missing)
+  notify: NOTIFY_DEFAULTS
 };
 
 export const firebaseConfig = {

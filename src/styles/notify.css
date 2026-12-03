@@ -1,0 +1,99 @@
+/* Settings › Notifications (src/app/notify-settings.js). Grouped iOS-style rows, scoped to
+   the section, so it looks right inside the current Settings panel and the grouped one.
+   Same values as the shared .set-* components; each token has a fallback. */
+.nset { display: block; }
+.nset .set-group { margin-top: var(--sp-6, 24px); }
+.nset > .set-group:first-child { margin-top: 0; }
+.nset .set-head {
+  font-size: var(--fs-footnote, 13px); line-height: var(--lh-footnote, 18px); font-weight: var(--fw-semibold, 600);
+  color: var(--muted); padding: 0 var(--sp-4, 16px) var(--sp-2, 8px); margin: 0;
+}
+.nset .set-list {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-lg, 16px); overflow: hidden;
+}
+.nset .set-row {
+  position: relative; display: flex; align-items: center; gap: var(--sp-3, 12px); width: 100%;
+  min-height: var(--row-min, 44px); padding: 10px var(--sp-4, 16px); text-align: left;
+  background: transparent; color: var(--text); border-radius: 0; font: inherit;
+  transition: background-color var(--dur-fast, 120ms) ease, opacity var(--dur-base, 200ms) ease;
+}
+@media (pointer: coarse) { .nset .set-row { min-height: 50px; } }
+.nset .set-row + .set-row::before {
+  content: ''; position: absolute; top: 0; left: var(--sp-4, 16px); right: 0; height: 1px; background: var(--line);
+}
+.nset .set-row[hidden] { display: none; }
+.nset button.set-row:not(:disabled):active { transform: none; background: var(--fill-pressed, color-mix(in srgb, var(--text) 8%, transparent)); }
+@media (hover: hover) {
+  .nset button.set-row:not(:disabled):not(.is-locked):hover { background: var(--fill-hover, color-mix(in srgb, var(--text) 5%, transparent)); }
+}
+.nset .set-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nset .set-row.is-sub { padding-left: calc(var(--sp-4, 16px) * 2); }
+.nset .set-row.is-sub::before { left: calc(var(--sp-4, 16px) * 2); }
+.nset .set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nset .set-title { font-size: var(--fs-body, 15px); line-height: var(--lh-body, 20px); font-weight: var(--fw-medium, 500); }
+.nset .set-title-accent { color: var(--accent); font-weight: var(--fw-semibold, 600); }
+.nset .set-sub { font-size: var(--fs-footnote, 13px); line-height: var(--lh-footnote, 18px); color: var(--muted); }
+.nset .set-value {
+  flex: none; font-size: var(--fs-footnote, 13px); color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+}
+.nset .set-value.is-good, .nset .nset-status.is-good { color: var(--good); }
+.nset .set-value.is-bad, .nset .nset-status.is-bad { color: var(--danger); }
+.nset .nset-status.is-good::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  margin-right: 6px; vertical-align: 1px;
+}
+.nset .set-foot {
+  font-size: var(--fs-footnote, 13px); line-height: var(--lh-footnote, 18px); color: var(--muted);
+  padding: var(--sp-2, 8px) var(--sp-4, 16px) 0; margin: 0;
+}
+.nset .set-foot:empty { display: none; }
+
+/* The switch is drawn from the row's state (the .on class is kept too, for older styles) */
+.nset [role="switch"][aria-checked="true"] .switch { background: var(--accent); }
+.nset [role="switch"][aria-checked="true"] .switch::after { transform: translateX(18px); }
+.nset [role="switch"][aria-checked="false"] .switch { background: var(--edge); }
+.nset [role="switch"][aria-checked="false"] .switch::after { transform: none; }
+.nset [aria-busy="true"] .switch { opacity: .6; }
+.nset .is-locked .switch { opacity: .45; }
+
+/* Dependent rows, while their switch is off */
+.nset .set-row.is-off { opacity: .45; }
+.nset .set-row.is-off, .nset .set-row.is-off * { cursor: default; }
+
+/* Lead-time choices: the label above, the choices full width below */
+.nset .nset-choice { flex-direction: column; align-items: stretch; gap: var(--sp-2, 8px); }
+.nset .nset-choice .set-title { font-size: var(--fs-footnote, 13px); color: var(--muted); font-weight: var(--fw-semibold, 600); }
+.nset .segmented {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px;
+  background: color-mix(in srgb, var(--text) 7%, var(--panel-2)); border-radius: var(--r-pill, 999px);
+}
+.nset .segmented > button {
+  height: calc(var(--ctl-h, 36px) - 8px); min-width: 0; border-radius: var(--r-pill, 999px);
+  font-size: var(--fs-footnote, 13px); font-weight: var(--fw-semibold, 600); color: var(--muted);
+  background: transparent; font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) { .nset .segmented > button { height: 38px; } }   /* a 44px track */
+/* The selected choice is a raised thumb: lighter than the track on dark themes, white on light ones */
+.nset .segmented > button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--text) 20%, var(--panel-2)); color: var(--text);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 6px rgba(0,0,0,.25);
+}
+body.theme-daylight .nset .segmented > button[aria-checked="true"],
+body.theme-paper .nset .segmented > button[aria-checked="true"] {
+  background: var(--panel); box-shadow: 0 1px 4px rgba(25,35,60,.18);
+}
+.nset .segmented > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nset .segmented > button:not(:disabled):active { transform: none; }
+
+/* sr-only, in case the shared helper isn't there */
+.nset .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* The current Settings panel spaces its blocks with space-y-5; the section has its own rhythm */
+[data-panel="settings"] > .nset + * { border-top: 1px solid var(--line); padding-top: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nset .set-row { transition: none; }
+}

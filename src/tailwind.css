@@ -11,6 +11,7 @@
 @import './styles/compact.css';
 @import './styles/glass.css';
 @import './styles/layout.css';
+@import './styles/notify.css';
 @import './styles/a11y.css';
 
 @tailwind base;
