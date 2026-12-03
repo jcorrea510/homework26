@@ -177,6 +177,16 @@ body.compact #focus-done { grid-column: 1 / -1; }
 .day-card.is-today .day-date { color: var(--accent); font-weight: var(--fw-semibold); }
 .day-body { display: flex; flex-direction: column; gap: var(--sp-3); }
 .course-label { font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: var(--fw-semibold); margin-bottom: var(--sp-1); }
+/* Each class is its own box: a tint of the class colour, a hairline, and a colour stripe on the left */
+.course-group {
+  --course: var(--muted);
+  padding: var(--sp-2); border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--course) 7%, var(--panel-2));
+  border: 1px solid color-mix(in srgb, var(--course) 22%, var(--line));
+  border-left: 3px solid var(--course);
+}
+.course-group .course-label { padding: 0 var(--sp-1); }
+.course-group .plan-row { background: var(--panel); border: 1px solid var(--line); }
 .plan-list { display: flex; flex-direction: column; gap: var(--sp-1); }
 .plan-list:empty { display: none; }
 .day-add { display: flex; gap: 6px; margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
@@ -228,11 +238,11 @@ body.pinned #calendar-grid.week-grid { grid-template-columns: repeat(3, minmax(0
 .ghost-add-btn {
   display: flex; align-items: center; gap: 6px; width: 100%; height: var(--ctl-sm); padding: 0 var(--sp-2);
   border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-footnote); font-weight: var(--fw-medium);
-  border: 1px dashed transparent;
+  border: 1px dashed var(--edge); background: color-mix(in srgb, var(--panel) 60%, transparent);
 }
 .ghost-add-btn svg { width: 14px; height: 14px; }
 .ghost-add-btn:not(:disabled):active { transform: none; background: var(--fill-pressed); }
-@media (hover: hover) { .ghost-add-btn:not(:disabled):hover { color: var(--accent); background: var(--fill-hover); border-color: var(--line); } }
+@media (hover: hover) { .ghost-add-btn:not(:disabled):hover { color: var(--accent); background: var(--fill-hover); border-color: var(--accent); } }
 .ghost-add-btn:disabled { opacity: .5; }
 .ghost-add-input { width: 100%; height: var(--ctl-sm); padding: 0 var(--sp-2); font-size: var(--fs-footnote); }
-.plan-list:not(:empty) + .ghost-add { margin-top: 2px; }
+.plan-list:not(:empty) + .ghost-add { margin-top: var(--sp-1); }

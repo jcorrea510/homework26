@@ -143,6 +143,7 @@ export function paintCalendarMobile() {
     any = true;
     const section = document.createElement('div');
     section.className = 'course-group';
+    if (key !== '__other') section.style.setProperty('--course', colorFor(key));
     const label = document.createElement('div');
     label.className = 'course-label';
     label.style.color = key === '__other' ? 'var(--muted)' : colorFor(key);

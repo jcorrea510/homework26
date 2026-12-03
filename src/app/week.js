@@ -142,6 +142,7 @@ export function buildCalendar() {
     S.classList.forEach(cls => {
       const section = document.createElement('div');
       section.className = 'course-group';
+      section.style.setProperty('--course', colorFor(cls));
 
       const label = document.createElement('div');
       label.className = 'course-label';
