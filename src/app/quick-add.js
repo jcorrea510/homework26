@@ -191,13 +191,17 @@ function parseCommand(raw) {
   };
 }
 
-const SLOT_MARK = { idle: '', missing: '!', filled: '\u2713', assumed: '~' };
+const SLOT_MARK = { idle: '', needed: '', missing: '!', filled: '\u2713', assumed: '~' };
 let slotStates = {};
+// A missing course or title shows as a calm "needed" while you type, and turns red only
+// after you try to add without it.
+let addAttempted = false;
 
 function setSlot(key, state, value, color) {
   const el = document.querySelector(`[data-slot="${key}"]`);
   if (!el) return;
-  el.classList.remove('idle', 'missing', 'filled', 'assumed');
+  if (state === 'missing' && !addAttempted) state = 'needed';
+  el.classList.remove('idle', 'needed', 'missing', 'filled', 'assumed');
   el.classList.add(state);
   el.querySelector('.slot-mark').textContent = SLOT_MARK[state];
 
@@ -225,7 +229,7 @@ export function renderCmdPreview() {
 
   const missing = parsed.missing || [];
   const ok = parsed.kind !== 'empty' && !(parsed.errors || []).length && !missing.length;
-  run.disabled = !ok;
+  run.disabled = !ok && !missing.length;   // pressing it with something missing says what
   run.style.opacity = ok ? '1' : '.45';
 
   const isAdd = parsed.kind === 'add' || parsed.kind === 'empty';
@@ -252,6 +256,7 @@ export function renderCmdPreview() {
   simple.innerHTML = '';
 
   if (parsed.kind === 'empty') {
+    addAttempted = false;
     setSlot('course', 'idle', '\u2014');
     setSlot('title', 'idle', '\u2014');
     setSlot('due', 'idle', '\u2014');
@@ -279,12 +284,12 @@ export function renderCmdPreview() {
     note.style.color = 'var(--danger)';
   } else if (missing.includes('course')) {
     note.textContent = `Name a course: ${S.classList.join(', ')}.`;
-    note.style.color = 'var(--muted)';
+    note.style.color = addAttempted ? 'var(--danger)' : 'var(--muted)';
   } else if (missing.includes('title')) {
     note.textContent = 'Say what the assignment is.';
-    note.style.color = 'var(--muted)';
+    note.style.color = addAttempted ? 'var(--danger)' : 'var(--muted)';
   } else {
-    note.textContent = 'Amber values are defaults — say a date or a length to set them.';
+    note.textContent = 'Values in brackets are guesses. Type a date or a length to change them.';
     note.style.color = 'var(--muted)';
     if (!parsed.assumedDate && !parsed.assumedMinutes) note.textContent = '';
   }
@@ -292,6 +297,7 @@ export function renderCmdPreview() {
 
 export function runCommand() {
   const parsed = parseCommand($('cmd-input').value);
+  if ((parsed.missing || []).length && !addAttempted) { addAttempted = true; renderCmdPreview(); }
   if (parsed.kind === 'empty' || parsed.errors.length || (parsed.missing || []).length) return;
 
   if (parsed.kind === 'done') {
@@ -321,5 +327,6 @@ export function runCommand() {
   }
 
   $('cmd-input').value = '';
+  addAttempted = false;
   renderCmdPreview();
 }

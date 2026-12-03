@@ -4,6 +4,7 @@ import { collection, doc, writeBatch } from '../firebase.js';
 import { S } from './state.js';
 import { ambMode, startAmbient, stopAmbient } from './ambient.js';
 import { initAuth } from './auth.js';
+import { initBootState } from './boot.js';
 import { DEFAULT_SETTINGS, THEMES, appId } from './config.js';
 import { openCourseEditor, wireCourseEditor } from './courses.js';
 import { addDays, defaultWeekStart } from './dates.js';
@@ -35,6 +36,7 @@ import { addCustomTask, buildCalendar } from './week.js';
  * ------------------------------------------------------------------ */
 
 initFirebase();       // S.db and S.auth
+initBootState();      // placeholders until the account check answers (index.html adds body.booting)
 initSound();          // unlock audio on the first tap
 initNotifications();  // service worker and the "new version" toast
 initScheduleView();   // which schedule notifications already went out
@@ -274,6 +276,7 @@ S.settings.theme = bootTheme;
 
 $('install-hint').textContent = "Your browser's menu has an Add to home screen option if no button appears here.";
 restoreSnapshot();
+if (S.userId) $('auth-button').classList.remove('skel');   // the last-known account's initial shows at once
 syncDurationToggle();
 syncPinButton();
 

@@ -24,7 +24,12 @@ export function renderUpcoming() {
 
   const keys = [...groups.keys()].sort((a, b) => new Date(a) - new Date(b));
   if (!keys.length) {
-    wrap.innerHTML = `<p class="text-sm" style="color:var(--muted)">Nothing waiting. Everything unfinished is already on tonight's list.</p>`;
+    wrap.innerHTML = `
+      <div class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        <p class="empty-title">Nothing waiting</p>
+        <p class="empty-body">Everything unfinished is already on tonight's list.</p>
+      </div>`;
     return;
   }
 
@@ -35,23 +40,21 @@ export function renderUpcoming() {
     const overdue = date.getTime() < todayMs;
 
     const head = document.createElement('div');
-    head.className = 'text-xs font-semibold mb-1.5 mt-1';
+    head.className = 'up-head';
     head.style.color = overdue ? 'var(--warn)' : 'var(--muted)';
     head.textContent = overdue ? `${prettyDay(ymd(date))} \u00b7 past due` : prettyDay(ymd(date));
 
     const ul = document.createElement('ul');
-    ul.className = 'space-y-1';
+    ul.className = 'up-list';
     groups.get(key).forEach(t => {
       const li = document.createElement('li');
-      li.className = 'flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs';
-      li.style.background = 'var(--panel-2)';
+      li.className = 'up-row';
       li.innerHTML = `
         <span class="flex-1 min-w-0">
           <span class="font-semibold" style="color:${colorFor(t.cls)}">${escapeHtml(t.cls)}</span>
           <span class="ml-1">${escapeHtml(t.name)}</span>
         </span>
-        <button class="shrink-0 px-2 py-1 rounded-md text-xs font-semibold"
-                style="background:var(--accent);color:var(--on-accent)">Tonight</button>`;
+        <button class="btn btn-secondary btn-sm up-add" aria-label="Add ${escapeHtml(t.name)} to tonight">Tonight</button>`;
       li.querySelector('button').onclick = () => {
         updateTaskInDb(t.id, { isTonight: true, orderIndex: Date.now() });
         renderUpcoming();

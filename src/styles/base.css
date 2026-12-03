@@ -1,4 +1,5 @@
-/* Page basics: fonts and colours, the pinned sidebar, panels, fields, modals, bars, press feedback. */
+/* Page basics: fonts and colours, the pinned sidebar, panels, fields, popups, bars,
+   press feedback and app feel on iOS. */
 body { transition: background-color .25s ease, color .25s ease, padding-right .26s ease; }
 :root { --drawer-w: 380px; }
 
@@ -10,37 +11,62 @@ body.pinned #toast-wrap { right: calc(var(--drawer-w) + 1rem); }
 body.pinned #focus-overlay { right: var(--drawer-w); }
 body.compact.pinned { padding-right: 0; }
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 }
+
+/* App feel: no pull-to-refresh or page rubber-band behind the fixed bars, fields scroll
+   clear of the top bar and the bottom controls, and text in inputs stays selectable
+   (buttons and bars turn selection off in layout.css). */
+html {
+  overscroll-behavior-y: none;
+  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 52px + var(--sp-2));
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background-color: #39415a; border-radius: 9999px; }
+::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text) 22%, transparent); border-radius: var(--r-pill); }
 ::-webkit-scrollbar-track { background-color: transparent; }
 
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
 .field {
   background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
-.field::placeholder { color: #6b7488; }
+.field::placeholder, .todo-text::placeholder { color: var(--placeholder); opacity: 1; }
 .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field:disabled { opacity: .55; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible,
+summary:focus-visible, [role="button"]:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.sched-head:focus-visible, summary:focus-visible, [role="button"]:focus-visible { border-radius: var(--r-sm); }
 
+/* Popups: above the menu, focus mode and toasts */
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(4,6,12,.8);
-  display: flex; justify-content: center; align-items: center; z-index: 1000; padding: 1rem;
+  position: fixed; inset: 0; background: var(--scrim);
+  display: flex; justify-content: center; align-items: center; z-index: var(--z-modal); padding: var(--sp-4);
 }
 .modal-content {
   background: var(--panel); border: 1px solid var(--line);
-  padding: 1.75rem; border-radius: 16px; max-width: 420px; width: 100%;
+  padding: var(--sp-6); border-radius: var(--r-sheet); max-width: 420px; width: 100%;
+  animation: modal-in var(--dur-base) var(--ease-out);
 }
+@keyframes modal-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.modal-title { font-size: var(--fs-title3); line-height: var(--lh-title3); font-weight: var(--fw-bold); letter-spacing: var(--tracking-tight); }
+.modal-text { font-size: var(--fs-body); line-height: 1.45; }
+.modal-sub { font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--muted); }
+.modal-actions { display: flex; gap: var(--sp-2); justify-content: flex-end; margin-top: var(--sp-5); }
+body.compact .modal-actions > .btn:not(.hidden) { flex: 1; }
 
 .sortable-ghost { opacity: .35; }
 .sortable-chosen { background: var(--panel-2); }
 
-.bar { height: 6px; background: #2a3244; border-radius: 999px; overflow: hidden; }
-.bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s linear; }
+.bar { height: 6px; background: color-mix(in srgb, var(--text) 14%, transparent); border-radius: var(--r-pill); overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); border-radius: var(--r-pill); transition: width .4s linear; }
 .bar.over > div { background: var(--warn); }
 
 .no-spin {
@@ -50,10 +76,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button {
   -webkit-appearance: none; margin: 0;
 }
-.countdown { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+/* Times and counts don't jiggle as their digits change */
+.countdown, .tnum, input[type="time"], #todo-count, #done-count, #finish-label, #break-info {
+  font-variant-numeric: tabular-nums;
+}
+.countdown { letter-spacing: -0.02em; }
 
-/* Feedback on press */
-button { transition: transform .12s ease, background-color .15s ease, opacity .15s ease, border-color .15s ease; }
+/* Feedback on press: small buttons shrink a little; full-width ones highlight instead */
+button { transition: transform var(--dur-fast) ease, background-color .15s ease, opacity .15s ease, border-color .15s ease; }
 button:not(:disabled):active { transform: scale(.96); }
+.btn-block:not(:disabled):active, .row-press:not(:disabled):active { transform: none; filter: brightness(.92); }
 .pop { animation: pop .3s ease; }
 @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.3); } 100% { transform: scale(1); } }

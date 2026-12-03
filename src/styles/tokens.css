@@ -1,0 +1,84 @@
+/* Design tokens: spacing, radii, type, elevation, motion and layers. Every other style
+   file uses these instead of literal values. Theme colours live in themes.css. */
+:root {
+  /* Spacing: 4pt grid */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px; --sp-5: 20px;
+  --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px;
+
+  /* Radii */
+  --r-xs: 6px;      /* checkboxes, tiny badges */
+  --r-sm: 10px;     /* chips, mini controls, small buttons that aren't pills */
+  --r-md: 12px;     /* fields, slots, items inside a card */
+  --r-lg: 16px;     /* grouped lists, schedule rows, toasts */
+  --r-card: 24px;   /* .panel on wide screens; 22px on the phone (below) */
+  --r-sheet: 28px;  /* drawer, popups, focus cards */
+  --r-pill: 999px;
+
+  /* Type: SF on Apple devices, Inter elsewhere (see base.css) */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-caption2: 11px; --lh-caption2: 13px;  /* tab labels, slot labels */
+  --fs-caption: 12px;  --lh-caption: 16px;   /* dense planner metadata only */
+  --fs-footnote: 13px; --lh-footnote: 18px;  /* secondary text, footnotes, segmented labels */
+  --fs-body: 15px;     --lh-body: 20px;      /* rows, buttons, fields */
+  --fs-headline: 17px; --lh-headline: 22px;  /* top-bar title, card titles on the phone */
+  --fs-title3: 20px;   --lh-title3: 25px;    /* drawer title on wide screens */
+  --fs-title2: 22px;   --lh-title2: 28px;    /* section headings */
+  --fs-title1: 28px;   --lh-title1: 34px;    /* active countdown */
+  --fs-large: 34px;    --lh-large: 41px;     /* large title (40px at 640 and up) */
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700; --fw-heavy: 800;
+  --tracking-tight: -0.01em;                 /* 20px and up */
+
+  /* Controls (--ctl-h, the field/button height, is set in layout.css: 36 fine, 44 touch) */
+  --ctl-sm: 32px;   /* small buttons and steppers; touch hit area padded to 44 */
+  --row-min: 44px;  /* list row min height */
+  --hit: 44px;      /* minimum touch target */
+
+  /* Motion */
+  --dur-fast: 120ms;    /* press, colour, small fades */
+  --dur-base: 200ms;    /* toasts, pills, row reveal */
+  --dur-slow: 280ms;    /* drawer, sheets, swipe settle */
+  --dur-spring: 380ms;  /* tab bar and button morphs */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(.32, 1.25, .5, 1);
+
+  /* Layers: popups sit above everything, including the menu and focus mode */
+  --z-topbar: 950; --z-mini: 1120; --z-drawer: 1150; --z-tabbar: 1160;
+  --z-focus: 1300; --z-toast: 1350; --z-modal: 1400;
+}
+@media (pointer: fine) { :root { --fs-body: 14px; } }
+@media (min-width: 640px) { :root { --fs-large: 40px; --lh-large: 46px; } }
+
+/* Tokens built from theme colours are declared on body, where the theme class sets
+   those colours, so they follow the theme (a custom property on :root would keep
+   the default theme's value). */
+body {
+  --fill-pressed: color-mix(in srgb, var(--text) 8%, transparent);
+  --fill-hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --placeholder: var(--muted);
+  --scrim: rgba(4, 6, 12, .42);
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, .04);                       /* solid cards */
+  --elev-2: inset 0 1px 0 var(--glass-hi), 0 2px 8px rgba(0, 0, 0, .22);   /* selected segment, raised chips */
+  --elev-3: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);           /* floating chrome */
+  --elev-4: 0 24px 64px rgba(0, 0, 0, .5), 0 4px 16px rgba(0, 0, 0, .25); /* popups and sheets */
+}
+body.compact { --r-card: 22px; }
+body.theme-daylight, body.theme-paper {
+  --elev-4: 0 24px 64px rgba(25, 35, 60, .22), 0 4px 16px rgba(25, 35, 60, .10);
+  --scrim: rgba(20, 24, 36, .28);
+}
+
+/* Reduced motion: movement becomes a short fade, colour changes stay instant, and
+   anything you drag still follows your finger. Replaces the old rule that switched
+   off every transition. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 120ms; --dur-slow: 120ms; --dur-spring: 120ms; --ease-spring: linear; }
+  .toast, #mini-player, #focus-overlay, .sched-more, .modal-content { animation-name: hh-fade !important; }
+  .pop, .slot-pop, .skel::after { animation: none !important; }
+  button:not(:disabled):active, .btn:active { transform: none !important; }
+  .switch::after { transition-duration: 0ms !important; }
+  html { scroll-behavior: auto; }
+}
+@keyframes hh-fade { from { opacity: 0; } to { opacity: 1; } }

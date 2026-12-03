@@ -4,9 +4,19 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Homework Hub</title>
-<meta name="theme-color" content="#5b8def" id="meta-theme-color">
+<meta name="theme-color" content="#0a0d14" id="meta-theme-color">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="meta-status-bar">
+<script>
+  // Home Screen app: iOS draws the clock in white with black-translucent, which can't be
+  // read on Daylight or Paper, so light themes get the default (dark text) bar. iOS reads
+  // this at launch, so a theme change shows here from the next open.
+  (function () {
+    var t = '';
+    try { t = localStorage.getItem('hh-theme') || ''; } catch (e) {}
+    if (t === 'daylight' || t === 'paper') document.getElementById('meta-status-bar').setAttribute('content', 'default');
+  })();
+</script>
 <meta name="apple-mobile-web-app-title" content="Homework">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="Plan tonight's homework, time each task and keep the week on track.">
@@ -25,7 +35,6 @@
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)" href="icons/splash/iphone-15-plus-landscape.png">
 <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/ipad-air-11-portrait.png">
 <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="icons/splash/ipad-air-11-landscape.png">
-<link rel="preload" href="assets/inter.woff2?v=3100e775e8" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="assets/app.js?v=383ba88efc">
 <link rel="modulepreload" href="assets/firebase.js?v=45164fe9b8">
 <script src="assets/sortable.js?v=8a9889aecc" defer></script>
@@ -35,13 +44,16 @@
 <body class="min-h-screen">
 <script>
   // Before anything paints: last theme and phone layout, so the app opens looking like itself.
+  // With no saved data on this device the page shows placeholders (body.booting) until the
+  // account check answers, instead of "nothing here" or "log in" for someone who has tasks.
   (function () {
-    var t = 'midnight';
-    try { t = localStorage.getItem('hh-theme') || t; } catch (e) {}
+    var t = 'midnight', snap = null;
+    try { t = localStorage.getItem('hh-theme') || t; snap = localStorage.getItem('hh-snapshot-v1'); } catch (e) {}
     document.body.classList.add('theme-' + t);
+    if (!snap) document.body.classList.add('booting');
     if (window.matchMedia('(max-width: 640px)').matches) document.body.classList.add('compact');
-    var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
-    if (accent) document.getElementById('meta-theme-color').setAttribute('content', accent);
+    var bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+    if (bg) document.getElementById('meta-theme-color').setAttribute('content', bg);
   })();
 </script>
 
@@ -51,7 +63,7 @@
     <div class="topbar-actions">
       <span id="user-info" class="hidden"></span>
       <button id="history-tab" class="icon-btn" aria-label="Open menu" title="Menu"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
-      <button id="auth-button" class="auth-btn">Loading…</button>
+      <button id="auth-button" class="auth-btn avatar skel" aria-label="Loading account" disabled></button>
     </div>
   </div>
 </nav>
@@ -59,74 +71,101 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
 
   <!-- Header -->
-  <header id="page-header" class="mb-6">
+  <header id="page-header">
     <p id="today-label" class="eyebrow"></p>
     <h1 id="large-title" class="large-title">Homework Hub</h1>
+    <p id="boot-slow" role="status">
+      <span>Still connecting…</span>
+      <button id="boot-retry" class="btn btn-plain btn-sm">Try again</button>
+    </p>
   </header>
 
+  <!-- Signed out: one clear way in, instead of a page of controls that all say "log in" -->
+  <section id="welcome" class="panel welcome" aria-labelledby="welcome-title">
+    <div class="welcome-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.9"/></svg>
+    </div>
+    <h2 id="welcome-title" class="welcome-title">Plan tonight in minutes</h2>
+    <p id="welcome-body" class="welcome-body">Add assignments to the week planner, line up tonight's list, and Homework Hub times your evening and tells you when to switch.</p>
+    <div id="welcome-actions" class="welcome-actions">
+      <button id="welcome-signup" class="btn btn-primary btn-block">Create an account</button>
+      <button id="welcome-login" class="btn btn-secondary btn-block">Log in</button>
+    </div>
+    <button id="welcome-retry" class="btn btn-primary btn-block hidden">Try again</button>
+    <p id="welcome-foot" class="welcome-foot">Everything syncs across your iPhone, iPad and Mac.</p>
+  </section>
+
   <!-- Tonight + Schedule -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
+  <div id="main-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
 
     <!-- Tonight -->
-    <section class="panel p-5 sm:p-6">
+    <section class="panel panel-pad" aria-labelledby="tonight-title">
       <div class="flex items-baseline justify-between mb-1">
-        <h2 class="text-xl font-bold">Tonight</h2>
+        <h2 id="tonight-title" class="section-title">Tonight</h2>
         <button id="clear-tonight" class="text-btn">Clear list</button>
       </div>
-      <p class="text-xs mb-4" style="color:var(--muted)">Drag to set the order you'll work in.</p>
+      <p class="section-hint mb-4">Drag to set the order you'll work in.</p>
 
       <ul id="tonight-list" class="space-y-2 mb-4"></ul>
-      <p id="tonight-empty" class="text-sm py-6 text-center hidden" style="color:var(--muted)">
-        Nothing here yet. Add assignments in the week planner below, or type a quick task.
-      </p>
-
-      <div class="flex gap-2">
-        <input id="custom-task-input" type="text" placeholder="Quick task…" class="field flex-1 min-w-0 px-3 py-2 text-sm"/>
-        <button id="add-custom" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Add</button>
+      <div class="boot-skel skel-list mb-4" aria-hidden="true">
+        <div class="skel-row"><span class="skel skel-dot"></span><span class="skel skel-line" style="width:55%"></span><span class="skel skel-pill"></span></div>
+        <div class="skel-row"><span class="skel skel-dot"></span><span class="skel skel-line" style="width:42%"></span><span class="skel skel-pill"></span></div>
+        <div class="skel-row"><span class="skel skel-dot"></span><span class="skel skel-line" style="width:63%"></span><span class="skel skel-pill"></span></div>
+      </div>
+      <div id="tonight-empty" class="empty hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg>
+        <p class="empty-title">Nothing on tonight's list</p>
+        <p class="empty-body">Add work in the planner, pull it in from Upcoming, or type a quick task below.</p>
       </div>
 
-      <div class="flex justify-between text-xs mt-4 pt-4" style="color:var(--muted);border-top:1px solid var(--line)">
-        <span>Left: <span id="todo-count" class="font-semibold" style="color:var(--text)">0</span></span>
-        <span>Done: <span id="done-count" class="font-semibold" style="color:var(--text)">0</span></span>
+      <div id="quick-row" class="flex gap-2">
+        <input id="custom-task-input" type="text" placeholder="Quick task" aria-label="Quick task for tonight" enterkeyhint="done" autocapitalize="sentences" autocomplete="off" class="field flex-1 min-w-0 px-3"/>
+        <button id="add-custom" class="btn btn-primary">Add</button>
+      </div>
+
+      <div class="panel-foot flex justify-between mt-4 pt-4">
+        <span>Left: <span id="todo-count" class="font-semibold">0</span></span>
+        <span>Done: <span id="done-count" class="font-semibold">0</span></span>
       </div>
     </section>
 
     <!-- Schedule -->
-    <section class="panel p-5 sm:p-6 flex flex-col">
+    <section class="panel panel-pad flex flex-col" aria-labelledby="schedule-title">
       <div class="flex items-baseline justify-between mb-4">
-        <h2 class="text-xl font-bold">Schedule</h2>
+        <h2 id="schedule-title" class="section-title">Schedule</h2>
         <div class="flex items-baseline gap-3">
-          <span id="finish-label" class="text-xs" style="color:var(--muted)"></span>
+          <span id="finish-label" class="section-hint"></span>
           <button id="focus-enter" class="hidden text-btn">Focus</button>
         </div>
       </div>
 
       <div id="sched-controls" class="flex flex-wrap items-center gap-2 mb-4">
         <div id="start-group" class="flex items-center gap-2">
-          <label for="schedule-start-time-input" class="text-xs" style="color:var(--muted)">Start at</label>
-          <input type="time" id="schedule-start-time-input" class="field px-3 text-sm"/>
-          <button id="current-time" class="px-3 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Now</button>
+          <label for="schedule-start-time-input" class="section-hint">Start at</label>
+          <input type="time" id="schedule-start-time-input" class="field px-3"/>
+          <button id="current-time" class="btn btn-secondary">Now</button>
         </div>
         <div id="sched-actions" class="ml-auto flex items-center gap-2">
-          <button id="stop-schedule" class="hidden px-3 py-1.5 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Stop</button>
-          <button id="generate-schedule" class="px-4 py-1.5 rounded-lg text-sm font-semibold" style="background:var(--accent)">Start schedule</button>
+          <button id="stop-schedule" class="btn btn-secondary hidden">Stop</button>
+          <button id="generate-schedule" class="btn btn-primary">Start schedule</button>
         </div>
       </div>
 
       <ul id="schedule-list" class="space-y-2 flex-1"></ul>
-      <p id="schedule-empty" class="text-sm py-8 text-center" style="color:var(--muted)"></p>
+      <div class="boot-skel skel skel-block" aria-hidden="true"></div>
+      <p id="schedule-empty" class="empty-note"></p>
 
-      <div class="mt-4 pt-4" style="border-top:1px solid var(--line)">
-        <button id="break-btn" class="w-full px-4 py-2.5 rounded-xl font-semibold text-sm" style="background:var(--panel-2);border:1px solid var(--line)">Take a break</button>
-        <p id="break-info" class="text-xs text-center mt-2" style="color:var(--muted)"></p>
+      <div class="panel-foot mt-4 pt-4">
+        <button id="break-btn" class="btn btn-secondary btn-block">Take a break</button>
+        <p id="break-info" class="section-hint text-center mt-2"></p>
       </div>
     </section>
   </div>
 
   <!-- Week planner -->
-  <section>
+  <section id="planner" aria-labelledby="planner-title">
     <div id="week-head" class="flex flex-wrap items-center justify-between gap-3 mb-2">
-      <h2 class="text-xl font-bold">Week planner</h2>
+      <h2 id="planner-title" class="section-title">Week planner</h2>
       <div id="week-toolbar" class="flex flex-wrap items-center gap-2">
         <button id="toggle-durations" class="text-btn">Show times</button>
         <button id="edit-courses" class="text-btn">Edit courses</button>
@@ -141,37 +180,41 @@
         </div>
       </div>
     </div>
-    <p id="week-label" class="text-sm mb-4" style="color:var(--muted)"></p>
-    <div id="calendar-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 items-start"></div>
+    <p id="week-label" class="section-hint tnum mb-4"></p>
+    <div class="boot-skel skel-planner" aria-hidden="true">
+      <div class="skel skel-daypick"></div>
+      <div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card"></div>
+    </div>
+    <div id="calendar-grid" class="grid grid-cols-1 lg:grid-cols-5 gap-4 items-start"></div>
   </section>
 
 </div>
 
-<!-- Message / confirm modal -->
+<!-- Message / confirm popup -->
 <div id="message-modal" class="hidden modal-overlay">
-  <div class="modal-content">
-    <p id="modal-text" class="text-base mb-5"></p>
-    <div class="flex gap-2 justify-end">
-      <button id="modal-cancel-btn" class="hidden px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Cancel</button>
-      <button id="modal-close-btn" class="px-5 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">OK</button>
+  <div class="modal-content" role="alertdialog" aria-modal="true" aria-describedby="modal-text">
+    <p id="modal-text" class="modal-text"></p>
+    <div class="modal-actions">
+      <button id="modal-cancel-btn" class="btn btn-secondary hidden">Cancel</button>
+      <button id="modal-close-btn" class="btn btn-primary">OK</button>
     </div>
   </div>
 </div>
 
 <div id="mini-player" class="hidden">
   <div class="flex items-center gap-2">
-    <button id="mini-prev" class="mini-ctl" title="Previous"></button>
-    <button id="mini-play" class="mini-ctl" title="Play"></button>
-    <button id="mini-next" class="mini-ctl" title="Next"></button>
+    <button id="mini-prev" class="mini-ctl hit" title="Previous"></button>
+    <button id="mini-play" class="mini-ctl hit" title="Play"></button>
+    <button id="mini-next" class="mini-ctl hit" title="Next"></button>
     <div class="flex-1 min-w-0 ml-1">
-      <div id="mini-title" class="text-xs font-semibold truncate">Loading\u2026</div>
+      <div id="mini-title" class="text-xs font-semibold truncate">Loading…</div>
       <div class="flex items-center gap-2 mt-1">
         <span id="mini-cur" class="text-xs countdown shrink-0" style="color:var(--muted)">0:00</span>
         <div id="mini-track" class="bar flex-1 cursor-pointer"><div id="mini-fill" style="width:0%"></div></div>
         <span id="mini-dur" class="text-xs countdown shrink-0" style="color:var(--muted)">0:00</span>
       </div>
     </div>
-    <button id="mini-close" class="shrink-0 text-lg leading-none px-1" title="Hide controls" style="color:var(--muted)">&times;</button>
+    <button id="mini-close" class="hit" title="Hide controls" aria-label="Hide player controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 
@@ -451,54 +494,56 @@
 </aside>
 
 <!-- Focus mode -->
-<div id="focus-overlay" class="hidden">
-  <div id="focus-label" class="text-base font-semibold mb-2"></div>
+<div id="focus-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Focus mode">
+  <div id="focus-label" class="mb-2"></div>
   <div id="focus-clock" class="countdown"></div>
-  <div id="focus-note" class="text-sm mt-2 mb-8" style="color:var(--muted)"></div>
+  <div id="focus-note" class="mt-2 mb-8"></div>
   <div class="bar w-full mb-8" style="max-width:520px"><div id="focus-fill" style="width:0%"></div></div>
-  <div id="focus-actions" class="flex flex-wrap gap-2 justify-center">
-    <button id="focus-done" class="px-6 py-3 rounded-xl font-semibold" style="background:var(--good);color:var(--on-good)">Done, next up</button>
-    <button id="focus-minus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">&minus;5</button>
-    <button id="focus-plus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">+5</button>
-    <button id="focus-break" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Break</button>
+  <div id="focus-actions">
+    <button id="focus-done" class="btn btn-success">Done, next up</button>
+    <button id="focus-minus" class="btn btn-secondary" aria-label="5 minutes less">&minus;5</button>
+    <button id="focus-plus" class="btn btn-secondary" aria-label="5 minutes more">+5</button>
+    <button id="focus-break" class="btn btn-secondary">Break</button>
   </div>
   <div id="focus-extras" class="w-full mt-8" style="max-width:520px">
     <div id="focus-stats" class="flex justify-center gap-6 text-sm mb-5"></div>
     <div id="focus-upnext" class="text-left space-y-1"></div>
     <div id="focus-music-slot" class="mt-5"></div>
   </div>
-  <button id="focus-exit" class="mt-8 text-sm hover:underline" style="color:var(--muted)">Leave focus mode</button>
+  <button id="focus-exit" class="btn btn-plain mt-8" style="color:var(--muted)">Leave focus mode</button>
 </div>
 
-<!-- Courses modal -->
+<!-- Courses popup -->
 <div id="courses-modal" class="hidden modal-overlay">
-  <div class="modal-content">
-    <h2 class="text-xl font-bold mb-1">Courses</h2>
-    <p class="text-xs mb-4" style="color:var(--muted)">These are the subjects that show up on every day of the planner.</p>
-    <div id="courses-rows" class="space-y-2 mb-3 max-h-72 overflow-y-auto pr-1"></div>
-    <button id="courses-add" class="text-sm hover:underline" style="color:var(--accent)">Add a course</button>
-    <p id="courses-note" class="text-xs mt-4" style="color:var(--muted)">Renaming a course moves its assignments with it. Removing one keeps its assignments under Other.</p>
-    <p id="courses-error" class="text-sm mt-2" style="color:var(--danger)"></p>
-    <div class="flex gap-2 justify-end mt-5">
-      <button id="courses-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Cancel</button>
-      <button id="courses-save" class="px-5 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Save courses</button>
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="courses-title">
+    <h2 id="courses-title" class="modal-title mb-1">Courses</h2>
+    <p class="modal-sub mb-4">These are the subjects that show up on every day of the planner.</p>
+    <div id="courses-rows" class="space-y-1 mb-3 max-h-72 overflow-y-auto pr-1"></div>
+    <button id="courses-add" class="btn btn-plain btn-sm" style="margin-left:calc(-1 * var(--sp-2))">Add a course</button>
+    <p id="courses-note" class="modal-sub mt-4">Renaming a course moves its assignments with it. Removing one keeps its assignments under Other.</p>
+    <p id="courses-error" class="text-sm mt-2" style="color:var(--danger)" role="alert"></p>
+    <div class="modal-actions">
+      <button id="courses-cancel" class="btn btn-secondary">Cancel</button>
+      <button id="courses-save" class="btn btn-primary">Save courses</button>
     </div>
   </div>
 </div>
 
-<!-- Auth modal -->
+<!-- Sign-in popup -->
 <div id="auth-modal" class="hidden modal-overlay">
-  <div class="modal-content">
-    <h2 id="auth-title" class="text-xl font-bold mb-4">Log in</h2>
-    <p id="auth-error-msg" class="text-sm mb-3" style="color:var(--danger)"></p>
+  <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <h2 id="auth-title" class="modal-title mb-4">Log in</h2>
+    <p id="auth-error-msg" class="text-sm mb-3 empty:hidden" style="color:var(--danger)" role="alert"></p>
     <form id="auth-form" class="space-y-3">
-      <input type="email" id="auth-email" placeholder="Email" autocomplete="email" class="field w-full px-3 py-2.5 text-sm" required>
-      <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password" class="field w-full px-3 py-2.5 text-sm" required>
-      <button type="submit" id="auth-submit-btn" class="w-full px-5 py-2.5 rounded-xl text-sm font-semibold" style="background:var(--accent)">Log in</button>
+      <label class="block"><span class="sr-only">Email</span>
+        <input type="email" id="auth-email" placeholder="Email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" class="field w-full px-3" required></label>
+      <label class="block"><span class="sr-only">Password</span>
+        <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password" enterkeyhint="go" class="field w-full px-3" required></label>
+      <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Log in</button>
     </form>
-    <div class="flex justify-between items-center mt-4">
-      <button id="auth-toggle-btn" class="text-sm hover:underline" style="color:var(--accent)">Need an account? Sign up</button>
-      <button id="auth-cancel-btn" class="text-sm hover:underline" style="color:var(--muted)">Cancel</button>
+    <div class="flex justify-between items-center mt-4 gap-2">
+      <button id="auth-toggle-btn" class="btn btn-plain btn-sm" style="margin-left:calc(-1 * var(--sp-2))">Need an account? Sign up</button>
+      <button id="auth-cancel-btn" class="btn btn-plain btn-sm" style="color:var(--muted);margin-right:calc(-1 * var(--sp-2))">Cancel</button>
     </div>
   </div>
 </div>

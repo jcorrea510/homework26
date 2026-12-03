@@ -20,7 +20,6 @@ body {
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
   min-height: 100vh; min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
 }
@@ -79,25 +78,26 @@ body > .max-w-6xl {
 .modal-content, #history-drawer { background: var(--glass-tint-strong); }
 
 /* Content cards: solid, a little rounder, with a hairline highlight */
-.panel { border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
-body.compact .panel { border-radius: 22px; }
+.panel { border-radius: var(--r-card); box-shadow: var(--elev-1); }
 
 /* Capsule buttons (not the stacked day tabs on the phone planner) */
 body button.rounded-xl:not(.leading-tight), body button.rounded-lg:not(.leading-tight),
 .amb-btn, .seg, .drawer-tab { border-radius: 999px; }
 .mini-ctl, .round-btn { border-radius: 50%; }
 body button { touch-action: manipulation; }
+/* Legacy: buttons still coloured with an inline style (the menu's panels). New markup
+   uses .btn-primary / .btn-success from components.css; remove these once nothing
+   matches. --accent-fill keeps white text readable on Midnight. */
 button[style*="background:var(--accent)"]:not(.rounded-full) {
+  background: var(--accent-fill) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 button[style*="background:var(--good)"]:not(.rounded-full) {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 6px 18px color-mix(in srgb, var(--good) 28%, transparent);
 }
-.field { border-radius: 12px; }
 /* Each theme's own text colour on its accent and green buttons */
 button[style*="background:var(--accent)"]:not(.rounded-full) { color: var(--on-accent); }
 button[style*="background:var(--good)"]:not(.rounded-full) { color: var(--on-good); }
-.bar { background: color-mix(in srgb, var(--text) 14%, transparent); }
 
 /* Segmented controls: a capsule track with a raised selection */
 .drawer-tab.active, .seg.active {
@@ -140,7 +140,7 @@ body.compact #history-drawer.open { transform: none; }
 /* Toasts: bottom corner on wide screens, a banner up top on the phone */
 #toast-wrap { right: calc(1rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b)); align-items: flex-end; }
 body.has-mini #toast-wrap { bottom: calc(1rem + var(--safe-b)); }
-.toast { border-radius: 18px; padding: .75rem 1rem; }
+.toast { border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }
 body.compact #toast-wrap {
   top: calc(var(--safe-t) + .5rem); bottom: auto; left: .75rem; right: .75rem; align-items: stretch;
 }
@@ -149,20 +149,19 @@ body.compact .toast { animation-name: toast-down; }
 
 /* Popups */
 .modal-overlay {
-  background: rgba(4,6,12,.42);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   padding: calc(1rem + var(--safe-t)) calc(1rem + var(--safe-r)) calc(1rem + var(--safe-b)) calc(1rem + var(--safe-l));
 }
-.modal-content { border-radius: 28px; max-height: 100%; overflow-y: auto; }
+.modal-content { border-radius: var(--r-sheet); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; box-shadow: inset 0 1px 0 var(--glass-hi), var(--elev-4); }
 
 /* Music player */
-#mini-player { border-radius: 22px; left: calc(1rem + var(--safe-l)); bottom: calc(1rem + var(--safe-b)); }
+#mini-player { border-radius: var(--r-card); left: calc(1rem + var(--safe-l)); bottom: calc(1rem + var(--safe-b)); }
 body.compact #mini-player { left: calc(.75rem + var(--safe-l)); right: calc(.75rem + var(--safe-r)); bottom: calc(.75rem + var(--safe-b)); }
 .mini-ctl { width: 36px; height: 36px; background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
 
 /* Focus mode clears the notch and home indicator too */
 #focus-overlay {
-  padding: calc(2rem + var(--safe-t)) calc(1.25rem + var(--safe-r)) calc(2rem + var(--safe-b)) calc(1.25rem + var(--safe-l));
+  padding: calc(var(--sp-8) + var(--safe-t)) calc(var(--sp-5) + var(--safe-r)) calc(var(--sp-8) + var(--safe-b)) calc(var(--sp-5) + var(--safe-l));
   overflow-y: auto;
 }
 #focus-overlay::before {
@@ -182,8 +181,11 @@ body.compact #mini-player { left: calc(.75rem + var(--safe-l)); right: calc(.75r
 
 
 
-/* Tonight rows: capsule time stepper; on the phone drop "min" so names fit */
-span.stepper { border-radius: 999px; padding: 0 .15rem; }
+/* Tonight rows: capsule time stepper; on the phone drop "min" so names fit. Rows
+   don't select text or show the iOS callout on a long press (that's the drag). */
+span.stepper { border-radius: var(--r-pill); padding: 0 2px; }
+.tonight-row, .sched-row, .sched-active { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tonight-row input, .sched-row input, .sched-active input { -webkit-user-select: text; user-select: text; }
 body.compact .tonight-row { gap: .6rem; }
 body.compact .min-label { display: none; }
 @media (pointer: coarse) {
