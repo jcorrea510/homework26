@@ -13,6 +13,13 @@ that arrive even when the app is closed.
 
 No keys, secrets or cron jobs: the push keys are made on first use and stored in the database.
 
+## Fast open
+
+The page, its styles, Firebase and the font are cached on the device by `sw.js`, and the
+last-known tasks and schedule are kept in localStorage, so the app opens showing them at once
+and swaps in the live data a moment later. After changing Tailwind classes in `index.html`,
+run `npm install` once, then `npm run assets` (see CLAUDE.md).
+
 ## How it works
 
 - Whenever the schedule changes (start, restart, a task checked off, a break, a duration

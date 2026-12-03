@@ -1,0 +1,4 @@
+src/
+scripts/
+tailwind.config.cjs
+node_modules/

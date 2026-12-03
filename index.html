@@ -9,10 +9,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Homework">
 <meta name="mobile-web-app-capable" content="yes">
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/inter.woff2?v=3100e775e8" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="assets/firebase.js?v=45164fe9b8">
+<script src="assets/sortable.js?v=8a9889aecc" defer></script>
 <style>
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url(assets/inter.woff2?v=3100e775e8) format('woff2');
+  }
   :root, body.theme-midnight, .theme-midnight {
     color-scheme: dark;
     --bg: #0a0d14;
@@ -717,8 +724,21 @@
     * { animation: none !important; transition: none !important; }
   }
 </style>
+<!-- Tailwind, prebuilt by npm run assets. After the styles above, as the Play CDN placed it. -->
+<link rel="stylesheet" href="assets/app.css?v=79d6fb922f">
 </head>
 <body class="min-h-screen">
+<script>
+  // Before anything paints: last theme and phone layout, so the app opens looking like itself.
+  (function () {
+    var t = 'midnight';
+    try { t = localStorage.getItem('hh-theme') || t; } catch (e) {}
+    document.body.classList.add('theme-' + t);
+    if (window.matchMedia('(max-width: 640px)').matches) document.body.classList.add('compact');
+    var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+    if (accent) document.getElementById('meta-theme-color').setAttribute('content', accent);
+  })();
+</script>
 
 <nav id="topbar" aria-label="Top bar">
   <div class="topbar-inner">
@@ -1179,9 +1199,9 @@
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeApp } from "./assets/firebase.js?v=45164fe9b8";
+import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "./assets/firebase.js?v=45164fe9b8";
+import { getFirestore, doc, setDoc, onSnapshot, collection, deleteDoc, writeBatch } from "./assets/firebase.js?v=45164fe9b8";
 
 /* ------------------------------------------------------------------ *
  * Config
@@ -1352,6 +1372,46 @@ const calendarLists = new Map();   // "dateString|Class" -> <ul>
 const calendarOtherSections = new Map(); // "dateString" -> <section>
 
 const $ = (id) => document.getElementById(id);
+
+/* Last-known data, kept on this device so the app opens showing it at once.
+   The live data replaces it a moment later. One account at a time. */
+const SNAP_KEY = 'hh-snapshot-v1';
+let scheduleLoaded = false, snapTimer = null;
+function saveSnapshot() {
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => {
+    if (!userId || !tasksLoaded || !scheduleLoaded) return;
+    try {
+      localStorage.setItem(SNAP_KEY, JSON.stringify({
+        uid: userId, email: auth?.currentUser?.email || '', tasks: tasksCache, schedule: scheduleMeta,
+        settings: settingsCache, todos, savedAt: Date.now(),
+      }));
+    } catch (e) { /* full or private mode: opening just waits for the network */ }
+  }, 400);
+}
+function forgetSnapshot() {
+  clearTimeout(snapTimer);
+  try { localStorage.removeItem(SNAP_KEY); } catch (e) { /* private mode */ }
+}
+/** Fill the page from the last-known data before sign-in and the database are ready. */
+function restoreSnapshot() {
+  let snap = null;
+  try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { return; }
+  if (!snap || !snap.uid || !snap.tasks) return;
+  userId = snap.uid;
+  tasksCache = snap.tasks;
+  scheduleMeta = { startAt: null, shiftMs: 0, breakStartedAt: null, completions: {}, ...(snap.schedule || {}) };
+  settingsCache = snap.settings || {};
+  Object.keys(DEFAULT_SETTINGS).forEach(k => {
+    if (k !== 'pinned' && k !== 'theme' && settingsCache[k] !== undefined && settingsCache[k] !== null) settings[k] = settingsCache[k];
+  });
+  if (Array.isArray(settingsCache.classes) && settingsCache.classes.length) classList = settingsCache.classes.slice();
+  if (Array.isArray(snap.todos)) { todos = snap.todos; todoLastSaved = JSON.stringify(todos); renderTodos(); }
+  const authButton = $('auth-button');
+  authButton.textContent = ((snap.email || '?').trim()[0] || '?').toUpperCase();
+  authButton.classList.add('avatar');
+  authButton.setAttribute('aria-label', 'Account');
+}
 const tonightList = $('tonight-list');
 const scheduleList = $('schedule-list');
 
@@ -1545,9 +1605,17 @@ const PUSH_API = 'api';  // relative, so it follows wherever the page is served 
 
 let swReg = null;
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js')
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
     .then(reg => { swReg = reg; })
     .catch(e => console.warn("Notifications won't work without the service worker:", e));
+  // The app opens from this device's copy. A newer version, once downloaded, is used
+  // from the next open on, or right away from the toast.
+  let updateReady = false;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type !== 'update-ready' || updateReady) return;
+    updateReady = true;
+    showToast('A new version of Homework Hub is ready.', 'Update', () => location.reload(), 12000);
+  });
 }
 
 const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1694,6 +1762,7 @@ function planPushItems(info, now) {
 /** Called every render; only talks to the server when the plan actually changed. */
 function syncPushPlan(info, now) {
   if (!(pushReady || liveConnected) || !userId || now < pushRetryAt) return;
+  if (!tasksLoaded || !scheduleLoaded) return;   // wait for the live data, not the copy shown at open
   const body = { items: planPushItems(info, now) };
   if (liveConnected) body.live = planLive(info);
   const sig = JSON.stringify(body);
@@ -4222,7 +4291,7 @@ function attachListeners() {
   if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
   if (unsubscribeHistory) { unsubscribeHistory(); unsubscribeHistory = null; }
   if (unsubscribeTodos) { unsubscribeTodos(); unsubscribeTodos = null; }
-  tasksLoaded = false; settingsLoaded = false;
+  tasksLoaded = false; settingsLoaded = false; scheduleLoaded = false;
 
   const historyRef = collection(db, `artifacts/${appId}/users/${userId}/history`);
   unsubscribeHistory = onSnapshot(historyRef, (snap) => {
@@ -4249,6 +4318,7 @@ function attachListeners() {
     todoLastSaved = payload;
     todos = incoming;
     renderTodos();
+    saveSnapshot();
   }, (error) => {
     console.error("Error fetching to-dos:", error);
   });
@@ -4270,6 +4340,7 @@ function attachListeners() {
     settingsLoaded = true;
     buildCalendar();
     maybeRollover();
+    saveSnapshot();
   }, (error) => {
     console.error("Error fetching courses:", error);
   });
@@ -4283,6 +4354,7 @@ function attachListeners() {
     if (mobileMode) buildCalendar(); else paintCalendar();
     renderSchedule();
     maybeRollover();
+    saveSnapshot();
   }, (error) => {
     console.error("Error fetching tasks:", error);
     showMessage("Couldn't load your tasks. Check your connection and reload.");
@@ -4297,7 +4369,9 @@ function attachListeners() {
       breakStartedAt: d.breakStartedAt ?? null,
       completions: d.completions || {}
     };
+    scheduleLoaded = true;
     renderSchedule();
+    saveSnapshot();
   }, (error) => {
     console.error("Error fetching schedule:", error);
     showMessage("Couldn't load your schedule. Check your connection and reload.");
@@ -4339,7 +4413,8 @@ if (auth) {
       if (unsubscribeTodos) { unsubscribeTodos(); unsubscribeTodos = null; }
       todos = []; todoLastSaved = null; renderTodos();
       historyCache = {}; historyIndex = {}; settingsCache = {};
-      tasksLoaded = false; settingsLoaded = false;
+      tasksLoaded = false; settingsLoaded = false; scheduleLoaded = false;
+      forgetSnapshot();
       closeHistory();
       classList = [...CLASSES];
       buildCalendar();
@@ -4701,6 +4776,7 @@ settings.theme = bootTheme;
 
 installAppBits();
 $('install-hint').textContent = "Your browser's menu has an Add to home screen option if no button appears here.";
+restoreSnapshot();
 syncDurationToggle();
 syncPinButton();
 

@@ -1,8 +1,116 @@
-// Service worker for Homework Hub. It shows the schedule's notifications,
-// including the ones the server pushes while the app is closed.
+// Service worker for Homework Hub.
+// 1. Opens the app instantly: the page and its files come from this device's cache,
+//    and the page is fetched again in the background for next time.
+// 2. Shows the schedule's notifications, including the ones the server pushes while
+//    the app is closed.
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+// Filled in by `npm run assets` (the files in assets/, each with its hash).
+const VERSION = '9169dbfc';
+const ASSETS = ["assets/app.css?v=79d6fb922f","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+
+const SHELL = 'hh-shell';   // the page itself
+const FILES = 'hh-files';   // assets/name?v=hash: never change under the same name
+
+const scopeUrl = () => self.registration.scope;
+const assetUrls = (html) =>
+  [...new Set([...html.matchAll(/assets\/[\w.-]+\?v=[0-9a-f]+/g)].map(m => new URL(m[0], scopeUrl()).href))];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const files = await caches.open(FILES);
+    await Promise.all(ASSETS.map(a => addOnce(files, new URL(a, scopeUrl()).href)));
+    const shell = await caches.open(SHELL);
+    if (!(await shell.match(scopeUrl()))) {
+      const page = await fetch(scopeUrl(), { cache: 'no-cache' }).catch(() => null);
+      if (page && page.ok) await shell.put(scopeUrl(), page);
+    }
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    for (const k of await caches.keys()) if (k !== SHELL && k !== FILES) await caches.delete(k);
+    await prune();
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;       // Firebase, PushWard, music: network as usual
+  const base = new URL(scopeUrl()).pathname;
+  const path = url.pathname;
+  if (path.startsWith(base + 'api/')) return;            // live server answers are never cached
+
+  if (req.mode === 'navigate' && (path === base || path === base + 'index.html')) {
+    e.respondWith(openPage(e));
+  } else if (path.startsWith(base + 'assets/') && url.search) {
+    e.respondWith(cachedFile(req));
+  }
+});
+
+/** The page: straight from the cache, then fetched again for the next open. */
+async function openPage(e) {
+  const shell = await caches.open(SHELL);
+  const cached = await shell.match(scopeUrl());
+  const fresh = refreshPage(shell);
+  if (cached) { e.waitUntil(fresh); return cached; }
+  return (await fresh) || fetch(e.request);
+}
+
+async function refreshPage(shell) {
+  try {
+    const res = await fetch(scopeUrl(), { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const text = await res.clone().text();
+    const old = await shell.match(scopeUrl());   // its own copy: the page is reading the other one
+    const before = old ? await old.text() : null;
+    if (before === text) return res;
+    // A new version: get its files first, so the next open is instant and complete.
+    const files = await caches.open(FILES);
+    const got = await Promise.all(assetUrls(text).map(u => addOnce(files, u)));
+    if (got.includes(false)) return res;   // try again next open rather than cache a page missing files
+    await shell.put(scopeUrl(), res.clone());
+    if (before !== null) {
+      await prune();
+      (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage({ type: 'update-ready' }));
+    }
+    return res;
+  } catch { return null; }
+}
+
+/** Versioned files: from the cache when there, otherwise fetched and kept. */
+async function cachedFile(req) {
+  const files = await caches.open(FILES);
+  const hit = await files.match(req.url);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok && res.type === 'basic') files.put(req.url, res.clone()).catch(() => {});
+  return res;
+}
+
+async function addOnce(cache, url) {
+  if (await cache.match(url)) return true;
+  try {
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) return false;
+    await cache.put(url, res);
+    return true;
+  } catch { return false; }
+}
+
+/** Drop files that neither the cached page nor this worker uses any more. */
+async function prune() {
+  const shell = await caches.open(SHELL);
+  const page = await shell.match(scopeUrl());
+  const keep = new Set(ASSETS.map(a => new URL(a, scopeUrl()).href));
+  if (page) assetUrls(await page.text()).forEach(u => keep.add(u));
+  const files = await caches.open(FILES);
+  for (const req of await files.keys()) if (!keep.has(req.url)) await files.delete(req);
+}
 
 // Notifications sent by the server (api/tick.js) while the app is closed.
 self.addEventListener('push', (e) => {
