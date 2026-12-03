@@ -23,6 +23,9 @@ function serviceAccount() {
   const tries = [raw];
   // real line breaks inside the private key
   tries.push(raw.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`));
+  // pasted more than once, or with something after it: the first whole {...}
+  const first = firstObject(raw);
+  if (first && first !== raw) tries.push(first, first.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`));
   if (!raw.startsWith('{')) {
     try { tries.push(Buffer.from(raw, 'base64').toString('utf8').trim()); } catch { /* not base64 */ }
   }
@@ -34,7 +37,22 @@ function serviceAccount() {
   }
   const shape = raw.startsWith('{') ? 'starts with { but is not valid JSON (cut off?)'
     : raw.startsWith('"') ? 'is in quotes but is not valid JSON' : 'is not JSON';
-  throw new HttpError(503, `FIREBASE_SERVICE_ACCOUNT ${shape} (${raw.length} characters).`);
+  const keys = (raw.match(/"private_key"/g) || []).length;
+  throw new HttpError(503, `FIREBASE_SERVICE_ACCOUNT ${shape} (${raw.length} characters, ${keys} private_key field${keys === 1 ? '' : 's'}).`);
+}
+
+/** The first complete top-level {...} in the text, or null. */
+function firstObject(text) {
+  if (text[0] !== '{') return null;
+  let depth = 0, inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { if (c === '\\') i++; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return text.slice(0, i + 1);
+  }
+  return null;
 }
 
 let cached = null;   // { token, exp }
