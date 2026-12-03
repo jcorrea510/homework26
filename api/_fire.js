@@ -26,6 +26,11 @@ function serviceAccount() {
   // pasted more than once, or with something after it: the first whole {...}
   const first = firstObject(raw);
   if (first && first !== raw) tries.push(first, first.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`));
+  // several copies run together, some missing their closing brace: try each copy on its own
+  const copies = raw.split(/(?=\{\s*"type"\s*:)/).map(c => c.trim()).filter(Boolean);
+  if (copies.length > 1) {
+    for (const c of copies) tries.push(c, c.replace(/,?\s*$/, '') + '}');
+  }
   if (!raw.startsWith('{')) {
     try { tries.push(Buffer.from(raw, 'base64').toString('utf8').trim()); } catch { /* not base64 */ }
   }
