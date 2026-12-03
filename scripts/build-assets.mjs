@@ -65,6 +65,9 @@ writeFileSync(at('index.html'), html);
 
 let sw = readFileSync(at('sw.js'), 'utf8');
 sw = sw.replace(/const ASSETS = \[[^\]]*\];/, `const ASSETS = ${JSON.stringify(urls)};`);
-sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${createHash('sha256').update(urls.join()).digest('hex').slice(0, 8)}';`);
+// sw.js's own STATIC list (icons, manifest) keeps fixed names, so their contents go into VERSION.
+const statics = JSON.parse((sw.match(/const STATIC = (\[[^\]]*\]);/) || [])[1] || '[]')
+  .map(f => `${f}:${createHash('sha256').update(readFileSync(at(f))).digest('hex').slice(0, 10)}`);
+sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${createHash('sha256').update(urls.concat(statics).join()).digest('hex').slice(0, 8)}';`);
 writeFileSync(at('sw.js'), sw);
 console.log('assets:', urls.join('  '));

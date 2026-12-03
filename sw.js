@@ -7,11 +7,18 @@
 // Filled in by `npm run assets` (the files in assets/, each with its hash). VERSION is never
 // read: it changes whenever an asset does, so the browser sees a new worker and installs it.
 // eslint-disable-next-line no-unused-vars
-const VERSION = '02e2d5ae';
-const ASSETS = ["assets/app.css?v=45baf3d76a","assets/app.js?v=6eede101fd","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+const VERSION = '8c804ed0';
+const ASSETS = ["assets/app.css?v=83d610316e","assets/app.js?v=383ba88efc","assets/firebase.js?v=45164fe9b8","assets/sortable.js?v=8a9889aecc","assets/inter.woff2?v=3100e775e8"];
+
+// Kept by hand, not by the build: the app icon, favicons and manifest, which have fixed names
+// (iOS and installed apps ask for them by name). They are saved again on every install, and
+// `npm run assets` folds their contents into VERSION, so a new icon means a new worker.
+// Keep this a JSON-style list (double quotes): the build reads it.
+const STATIC = ["manifest.webmanifest","favicon.ico","icons/icon.svg","icons/favicon-32.png","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png"];
 
 const SHELL = 'hh-shell';   // the page itself
 const FILES = 'hh-files';   // assets/name?v=hash: never change under the same name
+const ICONS = 'hh-static';  // STATIC: same name, may change, so refreshed in the background
 
 const scopeUrl = () => self.registration.scope;
 const assetUrls = (html) =>
@@ -21,6 +28,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const files = await caches.open(FILES);
     await Promise.all(ASSETS.map(a => addOnce(files, new URL(a, scopeUrl()).href)));
+    const icons = await caches.open(ICONS);   // nice to have offline, so never holds up the install
+    await Promise.all(STATIC.map(f => refreshStatic(icons, new URL(f, scopeUrl()).href)));
     const shell = await caches.open(SHELL);
     if (!(await shell.match(scopeUrl()))) {
       const page = await fetch(scopeUrl(), { cache: 'no-cache' }).catch(() => null);
@@ -32,7 +41,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== SHELL && k !== FILES) await caches.delete(k);
+    for (const k of await caches.keys()) if (![SHELL, FILES, ICONS].includes(k)) await caches.delete(k);
     await prune();
     await self.clients.claim();
   })());
@@ -51,6 +60,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(openPage(e));
   } else if (path.startsWith(base + 'assets/') && url.search) {
     e.respondWith(cachedFile(req));
+  } else if (STATIC.some(f => path === base + f)) {
+    e.respondWith(staticFile(e, url.origin + path));
   }
 });
 
@@ -92,6 +103,24 @@ async function cachedFile(req) {
   const res = await fetch(req);
   if (res.ok && res.type === 'basic') files.put(req.url, res.clone()).catch(() => {});
   return res;
+}
+
+/** Icons and manifest: from the cache when there (refreshed for next time), else the network. */
+async function staticFile(e, url) {
+  const icons = await caches.open(ICONS);
+  const hit = await icons.match(url);
+  const fresh = refreshStatic(icons, url);
+  if (hit) { e.waitUntil(fresh); return hit; }
+  return (await fresh) || fetch(e.request);
+}
+
+async function refreshStatic(cache, url) {
+  try {
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) return null;
+    await cache.put(url, res.clone());
+    return res;
+  } catch { return null; }
 }
 
 async function addOnce(cache, url) {

@@ -12,7 +12,7 @@ import { $, isNarrow } from './dom.js';
 import { MORE_TABS, closeHistory, currentDrawerTab, openHistory, setMenuExpanded, setPinned, showDrawerTab, syncPinButton } from './drawer.js';
 import { enterFocus, exitFocus, focusOn } from './focus.js';
 import { stepMinutes, tonightTasks } from './helpers.js';
-import { initInstall, installAppBits } from './install.js';
+import { initInstall } from './install.js';
 import { activeTaskSeconds, nextTaskSeconds, startLockTimer } from './lock-timer.js';
 import { confirmAction, showMessage } from './modals.js';
 import { mediaCommand, mediaSeek, mountedKey, parseMedia, renderMusicPanel, updateMiniPlayer } from './music.js';
@@ -272,7 +272,6 @@ document.body.classList.add(`theme-${THEMES.some(t => t.id === bootTheme) ? boot
 S.themeIsLight = !!(THEMES.find(t => t.id === bootTheme) || {}).light;
 S.settings.theme = bootTheme;
 
-installAppBits();
 $('install-hint').textContent = "Your browser's menu has an Add to home screen option if no button appears here.";
 restoreSnapshot();
 syncDurationToggle();
