@@ -6,9 +6,10 @@ import { $, CARET_DOWN, CARET_UP, CHECK_SVG, escapeHtml } from './dom.js';
 import { paintFocus } from './focus.js';
 import { nextTaskSeconds, startLockTimer } from './lock-timer.js';
 import { notify, syncPushPlan } from './notifications.js';
-import { setTaskDone, stepTask } from './schedule-actions.js';
+import { addTimeWithUndo, setTaskDone, setTaskDoneWithUndo, stepTask } from './schedule-actions.js';
 import { computeSchedule } from './schedule-engine.js';
 import { playChime } from './sound.js';
+import { attachSwipe, flashChange } from './swipe.js';
 import { colorFor } from './theme.js';
 
 /* ------------------------------------------------------------------ *
@@ -93,7 +94,7 @@ function buildScheduleRow(row) {
       </div>
       <div class="bar mb-3 js-bar"><div class="js-fill" style="width:0%"></div></div>
       <div class="flex gap-2">
-        <button class="sched-done flex-1 px-3 py-2 rounded-lg text-sm font-semibold" style="background:var(--good);color:var(--on-good)">Done, next up</button>
+        <button class="sched-done flex-1 px-3 py-2 rounded-lg text-sm font-semibold" style="background:var(--good);color:var(--on-good)" aria-label="Done, next up: ${escapeHtml(t.name)}">Done, next up</button>
         <div class="sched-stepper flex items-center rounded-lg overflow-hidden shrink-0" style="background:var(--panel);border:1px solid var(--line)">
           <button class="sched-minus px-2.5 py-2" title="Less time">${CARET_DOWN}</button>
           <span class="js-mins text-sm font-semibold countdown w-14 text-center"></span>
@@ -107,6 +108,14 @@ function buildScheduleRow(row) {
     });
     li.querySelector('.sched-plus').addEventListener('click', () => stepTask(t.id, 1));
     li.querySelector('.sched-minus').addEventListener('click', () => stepTask(t.id, -1));
+    attachSwipe(li, {
+      scope: 'schedule',
+      // With the Lock Screen timer on, Done has to run inside the gesture (iOS only opens
+      // Shortcuts from a tap), so it happens at release with no slide.
+      lead: { kind: 'done', finish: 'slide', instant: () => !!S.settings.lockTimer,
+              run: () => setTaskDoneWithUndo(t.id, true, { lockTimer: true }) },
+      trail: plusFive(li, t.id),
+    });
     return {
       li, state: 'active',
       times: li.querySelector('.js-times'),
@@ -126,7 +135,7 @@ function buildScheduleRow(row) {
   li.innerHTML = `
     <div class="sched-head flex items-center gap-3" role="button" tabindex="0" aria-expanded="${open}">
       <button class="sched-toggle shrink-0 w-5 h-5 rounded-full flex items-center justify-center"
-              title="${isDone ? 'Mark not done' : 'Mark done'}"
+              title="${isDone ? 'Mark not done' : 'Mark done'}" aria-label="${isDone ? 'Mark not done' : 'Mark done'}: ${escapeHtml(t.name)}"
               style="border:2px solid ${isDone ? 'var(--good)' : 'var(--edge)'};background:${isDone ? 'var(--good)' : 'transparent'};color:var(--on-good)">
         ${isDone ? CHECK_SVG : ''}
       </button>
@@ -155,7 +164,27 @@ function buildScheduleRow(row) {
     li.querySelector('.sched-plus').addEventListener('click', () => stepTask(t.id, 1));
     li.querySelector('.sched-minus').addEventListener('click', () => stepTask(t.id, -1));
   }
+  // Right = Done (Not done on a finished row), left = +5 min, like the row's own buttons.
+  attachSwipe(li, {
+    scope: 'schedule',
+    lead: isDone
+      ? { kind: 'notDone', finish: 'slide', run: () => { expandedRows.delete(t.id); return setTaskDoneWithUndo(t.id, false); } }
+      : { kind: 'done', finish: 'slide', run: () => { expandedRows.delete(t.id); return setTaskDoneWithUndo(t.id, true); } },
+    trail: isDone ? null : plusFive(li, t.id),
+  });
   return { li, state: row.state, times: li.querySelector('.js-times'), mins: li.querySelector('.js-mins') };
+}
+
+/** The +5 min swipe: springs back, then the row's times flash with the new end. */
+function plusFive(li, id) {
+  return {
+    kind: 'plus5', finish: 'snap',
+    run: () => {
+      const p = addTimeWithUndo(id);
+      flashChange(...li.querySelectorAll('.js-times, .js-mins, .js-clock'));
+      return p;
+    },
+  };
 }
 
 /**
