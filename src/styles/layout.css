@@ -9,7 +9,7 @@ button, #tabbar, #topbar { -webkit-user-select: none; user-select: none; -webkit
 
 /* Top bar: transparent at the top, glass once you scroll */
 #topbar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 950;
+  position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-topbar);
   padding-top: var(--safe-t);
   border-bottom: 1px solid transparent;
   transition: background-color .2s ease, border-color .2s ease;
@@ -28,7 +28,7 @@ body.scrolled #topbar {
   .topbar-inner { padding: 0 max(1.5rem, calc(var(--safe-r) + 1rem)) 0 max(1.5rem, calc(var(--safe-l) + 1rem)); }
 }
 #topbar-title {
-  font-size: 17px; font-weight: 650; letter-spacing: -.01em;
+  font-size: var(--fs-headline); font-weight: var(--fw-semibold); letter-spacing: var(--tracking-tight);
   opacity: 0; transition: opacity .2s ease; pointer-events: none;
 }
 body.compact #topbar-title { position: absolute; left: 0; right: 0; text-align: center; }
@@ -45,15 +45,19 @@ body.scrolled #topbar-title { opacity: 1; }
 }
 body.compact #topbar #history-tab { display: none; }
 .auth-btn {
-  height: 34px; padding: 0 1rem; border-radius: 999px; font-size: .85rem; font-weight: 600;
-  background: var(--accent); color: var(--on-accent);
+  height: 34px; padding: 0 var(--sp-4); border-radius: var(--r-pill); font-size: var(--fs-body); font-weight: var(--fw-semibold);
+  background: var(--accent-fill); color: var(--on-accent);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.25);
 }
 .auth-btn.avatar {
-  width: 36px; height: 36px; padding: 0; font-size: 15px; font-weight: 650;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 80%, white), var(--accent));
+  width: 36px; height: 36px; padding: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-fill) 85%, white), var(--accent-fill));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
+.auth-btn:disabled { cursor: default; }
+.auth-btn:disabled:active { transform: none; }
+/* While the account check runs: a quiet placeholder circle, not a button-looking pill */
+.auth-btn.skel { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: none; color: transparent; border-radius: 50%; }
 @media (pointer: coarse) {
   .icon-btn, #topbar #history-tab, .auth-btn.avatar { width: 40px; height: 40px; }
   .auth-btn { height: 40px; }
@@ -61,32 +65,30 @@ body.compact #topbar #history-tab { display: none; }
 
 /* Large title */
 body > .max-w-6xl { padding-top: calc(var(--safe-t) + var(--bar-h) + .25rem); }
-.eyebrow { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .01em; margin-bottom: .1rem; }
-.large-title { font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -.025em; }
-@media (min-width: 640px) { .large-title { font-size: 40px; } }
+.eyebrow { font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: var(--fw-semibold); color: var(--muted); letter-spacing: .01em; margin-bottom: 2px; }
+.large-title { font-size: var(--fs-large); line-height: var(--lh-large); font-weight: var(--fw-heavy); letter-spacing: -.025em; }
 
-/* Section headings and text buttons */
-section.panel h2, #week-head h2, section > .flex > h2 { font-size: 22px; letter-spacing: -.015em; }
-.text-btn {
-  color: var(--accent); font-size: 15px; font-weight: 600; background: none; border: 0;
-  padding: .35rem .5rem; margin: -.35rem -.5rem; border-radius: 10px;
+/* Section headings, their one-line hints, and the text buttons beside them */
+.section-title, section.panel h2, #week-head h2 {
+  font-size: var(--fs-title2); line-height: var(--lh-title2); font-weight: var(--fw-bold); letter-spacing: -.015em;
 }
-@media (hover: hover) { .text-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+.section-hint { font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--muted); }
+.panel-pad { padding: var(--sp-5); }
+@media (min-width: 640px) { .panel-pad { padding: var(--sp-6); } }
 #week-toolbar .text-btn { margin: 0; }
-body.compact .text-xs { font-size: 13px; line-height: 1.35; }
 
-/* One control height, so fields and buttons on a row always line up */
-#custom-task-input, #add-custom, #schedule-start-time-input, #current-time, #stop-schedule,
-#generate-schedule, #cmd-input, #cmd-run, #music-url, #music-save, #auth-email, #auth-password,
-#auth-submit-btn, #modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel,
-#break-btn, .m-add-ctl, .sched-done, .sched-stepper {
+
+/* One control height, so fields and buttons on a row always line up. Buttons made
+   with .btn get it from there; these are the fields and the rest. (Listing buttons by
+   id here used to beat .hidden, so Stop and Cancel showed when they shouldn't.) */
+#custom-task-input, #schedule-start-time-input, #cmd-input, #cmd-run, #music-url, #music-save,
+#auth-email, #auth-password, .m-add-ctl, .sched-done, .sched-stepper {
   height: var(--ctl-h); min-height: 0;
 }
-#add-custom, #current-time, #stop-schedule, #generate-schedule, #cmd-run, #music-save, #auth-submit-btn,
-#modal-close-btn, #modal-cancel-btn, #courses-save, #courses-cancel, #break-btn, button.m-add-ctl, .sched-done {
+#cmd-run, #music-save, button.m-add-ctl, .sched-done {
   display: inline-flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0;
 }
-#break-btn, #cmd-run, #auth-submit-btn { display: flex; }
+#cmd-run { display: flex; }
 div.sched-stepper { border-radius: 999px; }
 .sched-stepper button { height: 100%; }
 .stepper { height: 30px; }
@@ -106,54 +108,131 @@ body.compact #sched-actions > button:not(.hidden) { flex: 1; }
 #week-toolbar { gap: 1rem; }
 .nav-group {
   display: inline-flex; align-items: center; height: var(--ctl-h); padding: 3px;
-  border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line);
 }
 .nav-group button {
-  height: 100%; min-width: calc(var(--ctl-h) - 6px); padding: 0 .7rem; border-radius: 999px;
+  height: 100%; min-width: calc(var(--ctl-h) - 6px); padding: 0 var(--sp-3); border-radius: var(--r-pill);
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: .8rem; font-weight: 600; color: var(--text); background: transparent;
+  font-size: var(--fs-footnote); font-weight: var(--fw-semibold); color: var(--text); background: transparent;
 }
 @media (hover: hover) { .nav-group button:hover { background: var(--panel); } }
-#week-toolbar .text-btn { font-size: 14px; }
 body.compact #week-head { row-gap: .5rem; }
 body.compact #week-toolbar { width: 100%; gap: .25rem; flex-wrap: nowrap; }
-body.compact #week-toolbar .text-btn { padding: .35rem .4rem; }
+body.compact #week-toolbar .text-btn { padding: 6px var(--sp-1); }
 body.compact .nav-group { margin-left: auto; }
 body.compact .nav-group button { padding: 0 .55rem; }
 @media (max-width: 360px) { body.compact #week-toolbar { flex-wrap: wrap; } }
-#page-header { margin-bottom: 1.25rem; }
-@media (min-width: 640px) { #page-header { margin-bottom: 1.75rem; } }
+#page-header { margin-bottom: var(--sp-5); }
+@media (min-width: 640px) { #page-header { margin-bottom: var(--sp-6); } }
 
-/* Phone day picker: a segmented control */
-.day-seg { background: var(--panel-2); border: 1px solid var(--line); padding: 4px; border-radius: 18px; }
-.day-seg button { border-radius: 14px; padding: .45rem 0; }
+/* Planner day picker (phone and iPad portrait): a segmented control */
+.day-seg { background: var(--panel-2); border: 1px solid var(--line); padding: var(--sp-1); border-radius: var(--r-lg); }
+.day-seg button {
+  border-radius: var(--r-md); padding: 6px 0; min-height: 44px; color: var(--muted);
+  font-size: var(--fs-footnote); line-height: 1.2; font-weight: var(--fw-semibold);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.day-seg button .day-count { font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.day-seg button.today:not([aria-selected="true"]) { color: var(--accent); }
+.day-seg button[aria-selected="true"] { background: var(--accent-fill); color: var(--on-accent); box-shadow: var(--elev-2); }
 
 /* Tonight: an inset grouped list, like Reminders */
 #tonight-list:not(:empty) {
-  background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden;
 }
 #tonight-list > li {
   margin: 0 !important; background: transparent !important; border: 0 !important; border-radius: 0 !important;
   position: relative; min-height: 52px; padding-top: .55rem; padding-bottom: .55rem;
 }
+/* Separators start where the text does: row padding + the 20px circle + the gap */
 #tonight-list > li + li::before {
-  content: ''; position: absolute; top: 0; right: 0; left: 2.9rem; height: 1px;
+  content: ''; position: absolute; top: 0; right: 0; left: calc(var(--sp-3) + 20px + var(--sp-3)); height: 1px;
   background: var(--line);
 }
+body.compact #tonight-list > li + li::before { left: calc(var(--sp-3) + 20px + .6rem); }
 #tonight-list > li.sortable-chosen { background: var(--panel) !important; }
 
 /* Schedule: clean timeline rows, the current task as a highlighted card */
 #schedule-list > li.sched-row {
-  border: 0 !important; background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-radius: 14px;
+  border: 0 !important; background: color-mix(in srgb, var(--panel-2) 70%, transparent); border-radius: var(--r-lg);
   min-height: 48px;
 }
-#schedule-list > li.sched-active { border-radius: 18px; border-width: 1.5px !important; }
+#schedule-list > li.sched-active { border-radius: var(--r-lg); border-width: 1.5px !important; }
 #schedule-list .sched-head { cursor: pointer; min-height: 32px; -webkit-user-select: none; user-select: none; }
 #schedule-list > li.sched-row.open { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--line); }
-#schedule-list .sched-more { animation: toast-in .2s ease; }
+#schedule-list .sched-more { animation: toast-in var(--dur-base) var(--ease-out); }
 #schedule-list .sched-undo { height: var(--ctl-h); display: inline-flex; align-items: center; justify-content: center; }
 
 /* Focus mode on the phone: Done on top, three equal buttons below */
 body.compact #focus-actions { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 420px; }
 body.compact #focus-done { grid-column: 1 / -1; }
 
+/* ------------------------------------------------------------------ *
+ * Week planner: day cards, course groups, assignment rows, "+ Add"
+ * ------------------------------------------------------------------ */
+.day-card { padding: var(--sp-4); display: flex; flex-direction: column; }
+.day-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.day-name { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-bold); }
+.day-date { font-size: var(--fs-footnote); color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-card.is-today .day-date { color: var(--accent); font-weight: var(--fw-semibold); }
+.day-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.course-label { font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: var(--fw-semibold); margin-bottom: var(--sp-1); }
+.plan-list { display: flex; flex-direction: column; gap: var(--sp-1); }
+.plan-list:empty { display: none; }
+.day-add { display: flex; gap: 6px; margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.day-add .btn { padding: 0 var(--sp-4); }
+/* Pinned sidebar on a laptop leaves about 1000px: three columns instead of five cramped ones */
+body.pinned #calendar-grid.week-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* An assignment. Fine pointer: compact. Touch: 20px circle, 32px moon, 28px X,
+   with 44px touch areas centred on each and 12px between moon and X so they meet
+   without overlapping. */
+.plan-row { background: var(--panel-2); border-radius: var(--r-sm); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+@media (hover: hover) { .plan-row:hover { background: color-mix(in srgb, var(--panel-2) 88%, var(--text)); } }
+.plan-main { display: flex; align-items: center; gap: var(--sp-2); padding: 6px var(--sp-2); min-height: 32px; }
+.plan-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-done.check-circle { width: 18px; height: 18px; }
+.plan-done.check-circle svg { width: 12px; height: 12px; }
+.plan-tonight, .plan-del {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; position: relative;
+  color: var(--muted); background: transparent;
+}
+.plan-tonight { width: 26px; height: 20px; border-radius: var(--r-pill); border: 1.5px solid var(--edge); }
+.plan-tonight svg { width: 12px; height: 12px; }
+.plan-tonight.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.plan-del { width: 20px; height: 20px; border-radius: 50%; margin-left: -2px; }
+.plan-del svg { width: 14px; height: 14px; }
+@media (hover: hover) {
+  .plan-del:hover { color: var(--danger); background: var(--fill-hover); }
+  .plan-tonight:not(.on):hover { color: var(--accent); border-color: var(--accent); }
+}
+/* Mouse and trackpad: the X shows on hover or keyboard focus, so rows stay calm */
+@media (hover: hover) and (pointer: fine) {
+  .plan-del { opacity: 0; transition: opacity var(--dur-fast) ease; }
+  .plan-row:hover .plan-del, .plan-row:focus-within .plan-del { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .plan-main { gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); min-height: var(--row-min); font-size: var(--fs-body); line-height: var(--lh-body); }
+  .plan-done.check-circle { width: 20px; height: 20px; }
+  .plan-tonight { width: 32px; height: 26px; }
+  .plan-tonight svg { width: 14px; height: 14px; }
+  .plan-del { width: 28px; height: 28px; margin-left: 2px; }   /* centres 44px apart */
+  .plan-row { font-size: var(--fs-body); line-height: var(--lh-body); }
+}
+.plan-time { display: flex; align-items: center; justify-content: center; gap: var(--sp-1); padding: 0 var(--sp-2) 6px; color: var(--muted); }
+.plan-step { width: 28px; height: 24px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; color: var(--text); border: 1px solid var(--line); background: var(--panel); }
+.cal-mins { min-width: 2.5ch; text-align: center; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .plan-time { gap: var(--sp-2); padding-bottom: var(--sp-2); } .plan-step { width: 36px; height: 28px; } }
+
+/* "+ Add" under each course, which becomes the text box */
+.ghost-add-btn {
+  display: flex; align-items: center; gap: 6px; width: 100%; height: var(--ctl-sm); padding: 0 var(--sp-2);
+  border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-footnote); font-weight: var(--fw-medium);
+  border: 1px dashed transparent;
+}
+.ghost-add-btn svg { width: 14px; height: 14px; }
+.ghost-add-btn:not(:disabled):active { transform: none; background: var(--fill-pressed); }
+@media (hover: hover) { .ghost-add-btn:not(:disabled):hover { color: var(--accent); background: var(--fill-hover); border-color: var(--line); } }
+.ghost-add-btn:disabled { opacity: .5; }
+.ghost-add-input { width: 100%; height: var(--ctl-sm); padding: 0 var(--sp-2); font-size: var(--fs-footnote); }
+.plan-list:not(:empty) + .ghost-add { margin-top: 2px; }

@@ -1,12 +1,21 @@
-/* Focus mode. */
-/* Focus mode */
+/* Focus mode. Content is centred when it fits and scrolls from the top when it
+   doesn't (justify-content:center would clip the top on an iPhone SE). */
 #focus-overlay {
-  position: fixed; inset: 0; z-index: 1300; background: var(--bg);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 2rem; text-align: center; animation: toast-in .25s ease;
+  position: fixed; inset: 0; z-index: var(--z-focus); background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: var(--sp-8); text-align: center; animation: toast-in var(--dur-slow) var(--ease-out);
+  overscroll-behavior: contain;
 }
+#focus-overlay > :first-child { margin-top: auto; }
+#focus-overlay > :last-child { margin-bottom: auto; }
+#focus-label { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: var(--fw-semibold); }
+#focus-note { font-size: var(--fs-body); color: var(--muted); }
+#focus-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: center; }
+#focus-actions .btn { height: 52px; min-width: 72px; }
+#focus-done { padding: 0 var(--sp-6); }
+#focus-stats { font-variant-numeric: tabular-nums; }
 #focus-overlay.hidden { display: none; }
 #focus-music-slot #mini-player {
   position: static; width: 100%; max-width: none; box-shadow: none; animation: none;
 }
-#focus-clock { font-size: clamp(4rem, 22vw, 9rem); font-weight: 800; line-height: 1; letter-spacing: -.04em; }
+#focus-clock { font-size: clamp(4rem, 22vw, 9rem); font-weight: var(--fw-heavy); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }

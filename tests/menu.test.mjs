@@ -26,6 +26,7 @@ async function withApp(opts, fn) {
   try {
     await app.until(() => app.$('auth-button').textContent === 'S', { what: 'signed in' });
     await app.until(() => app.fake.writes !== undefined && app.window.document.querySelectorAll('#tonight-list > li').length === 1, { what: 'tonight' });
+    await app.until(() => !app.document.body.classList.contains('booting'), { what: 'the placeholders gone' });
     await fn(app);
     assert.deepEqual(app.errors.map(e => e.message), [], 'no uncaught errors or console.error');
   } finally {

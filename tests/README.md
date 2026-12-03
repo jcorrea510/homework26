@@ -15,6 +15,13 @@
 - `menu.test.mjs`: the menu at phone and wide widths: the tab bar (Today, Upcoming, To-do, More,
   +), the Add sheet, the sidebar's switcher and header buttons, pinning (1100px and up), the
   layer order and what Escape closes, and that every Settings control still saves.
+- `visual.test.mjs`: page states and the visual system. First open with nothing saved shows
+  placeholders (`body.booting`) until the account check answers; signed out shows only the
+  welcome card (`body.signed-out`) and the planner's add boxes are disabled and pop no popup;
+  empty states render; planner rows put the done circle first; Escape closes a popup without
+  closing the menu; every theme in `src/styles/themes.css` meets WCAG AA for the pairs the app
+  draws; course colours are nudged to 4.5:1; and every `var(--x)` in the built
+  `assets/app.css` is defined somewhere (run `npm run assets` first).
 - `build.test.mjs`: the committed build hangs together (stamps in `index.html` and `sw.js`
   match the files in `assets/`, `app.js` imports the `firebase.js` the page preloads). If it
   fails, run `npm run assets` and commit the result.

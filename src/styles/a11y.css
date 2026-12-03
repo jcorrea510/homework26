@@ -12,6 +12,5 @@
   .panel, .field { border-color: color-mix(in srgb, var(--text) 35%, transparent); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
-}
+/* Reduced motion is handled by the narrow rule in tokens.css: durations shrink, slides
+   become fades, and nothing that follows your finger is switched off. */

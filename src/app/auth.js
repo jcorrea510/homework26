@@ -1,12 +1,13 @@
 // Sign in / sign up, and the live Firestore listeners for the signed-in account.
 import { collection, createUserWithEmailAndPassword, doc, onAuthStateChanged, onSnapshot, signInWithEmailAndPassword, signOut } from '../firebase.js';
 import { S } from './state.js';
+import { endBoot, endBootWhenLoaded, setSignedOut, showNoDatabase } from './boot.js';
 import { CLASSES, DEFAULT_SETTINGS, appId } from './config.js';
 import { $ } from './dom.js';
 import { closeHistory, restorePinned } from './drawer.js';
 import { renderHistory } from './history.js';
 import { setLoginPrompt, trackQueuedWrites } from './db.js';
-import { confirmAction, showMessage } from './modals.js';
+import { closeModal, confirmAction, openModal } from './modals.js';
 import { refreshLiveStatus, restorePush } from './notifications.js';
 import { maybeRollover } from './rollover.js';
 import { renderSchedule } from './schedule-view.js';
@@ -36,7 +37,7 @@ function showAuthModal(mode) {
   $('auth-toggle-btn').textContent = isLogin ? 'Need an account? Sign up' : 'Already have an account? Log in';
   $('auth-password').setAttribute('autocomplete', isLogin ? 'current-password' : 'new-password');
   $('auth-error-msg').textContent = '';
-  authModal.classList.remove('hidden');
+  openModal(authModal, $('auth-email'));
 }
 
 /* ------------------------------------------------------------------ *
@@ -169,6 +170,7 @@ function attachListeners() {
     renderTonight();
     if (S.mobileMode) buildCalendar(); else paintCalendar();
     renderSchedule();
+    endBootWhenLoaded();
     maybeRollover();
     saveSnapshot();
   }, (error) => listenerFailed('tasks', error));
@@ -184,6 +186,7 @@ function attachListeners() {
     };
     S.scheduleLoaded = true;
     renderSchedule();
+    endBootWhenLoaded();
     saveSnapshot();
   }, (error) => listenerFailed('schedule', error));
 
@@ -194,7 +197,9 @@ function attachListeners() {
 export function initAuth() {
   setLoginPrompt(() => showAuthModal('login'));
   $('auth-toggle-btn').addEventListener('click', () => showAuthModal(isLogin ? 'signup' : 'login'));
-  $('auth-cancel-btn').addEventListener('click', () => authModal.classList.add('hidden'));
+  $('auth-cancel-btn').addEventListener('click', () => closeModal(authModal));
+  $('welcome-login').addEventListener('click', () => showAuthModal('login'));
+  $('welcome-signup').addEventListener('click', () => showAuthModal('signup'));
 
   $('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -205,7 +210,7 @@ export function initAuth() {
     try {
       if (isLogin) await signInWithEmailAndPassword(S.auth, email, password);
       else await createUserWithEmailAndPassword(S.auth, email, password);
-      authModal.classList.add('hidden');
+      closeModal(authModal);
       $('auth-password').value = '';
     } catch (error) {
       const messages = {
@@ -228,7 +233,10 @@ export function initAuth() {
       const authButton = $('auth-button');
       const userInfo = $('user-info');
 
+      authButton.classList.remove('skel');
+      authButton.disabled = false;
       if (user) {
+        setSignedOut(false);
         S.userId = user.uid;
         authButton.textContent = ((user.email || '?').trim()[0] || '?').toUpperCase();
         authButton.classList.add('avatar');
@@ -240,6 +248,7 @@ export function initAuth() {
           'Sign out', () => signOut(S.auth));
         attachListeners();
         refreshSyncStatus();
+        endBootWhenLoaded();
         restorePush();
         refreshLiveStatus();
       } else {
@@ -252,6 +261,8 @@ export function initAuth() {
         authButton.removeAttribute('aria-label');
         userInfo.textContent = '';
         authButton.onclick = () => showAuthModal('login');
+        endBoot();
+        setSignedOut(true);
         if (unsubscribeTasks) { unsubscribeTasks(); unsubscribeTasks = null; }
         if (unsubscribeSchedule) { unsubscribeSchedule(); unsubscribeSchedule = null; }
         if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
@@ -275,7 +286,8 @@ export function initAuth() {
     });
   } else {
     $('auth-button').textContent = 'Offline';
+    $('auth-button').classList.remove('skel', 'avatar');
     $('user-info').textContent = 'No database connection';
-    showMessage("Couldn't connect to the database, so nothing will save. Reload to try again.");
+    showNoDatabase();
   }
 }

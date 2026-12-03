@@ -4,6 +4,7 @@ import { collection, doc, writeBatch } from '../firebase.js';
 import { S } from './state.js';
 import { ambMode, startAmbient, stopAmbient } from './ambient.js';
 import { initAuth } from './auth.js';
+import { initBootState } from './boot.js';
 import { DEFAULT_SETTINGS, THEMES, appId } from './config.js';
 import { wireCourseEditor } from './courses.js';
 import { addDays, defaultWeekStart } from './dates.js';
@@ -37,6 +38,7 @@ import { addCustomTask, buildCalendar } from './week.js';
  * ------------------------------------------------------------------ */
 
 initFirebase();       // S.db and S.auth
+initBootState();      // placeholders until the account check answers (index.html adds body.booting)
 initSyncStatus();     // the offline / syncing pill, and the back-online signal
 initSound();          // unlock audio on the first tap
 initNotifications();  // service worker and the "new version" toast
@@ -205,6 +207,7 @@ S.themeIsLight = !!(THEMES.find(t => t.id === bootTheme) || {}).light;
 S.settings.theme = bootTheme;
 
 restoreSnapshot();
+if (S.userId) $('auth-button').classList.remove('skel');   // the last-known account's initial shows at once
 syncDurationToggle();
 
 buildCalendar();

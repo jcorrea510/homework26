@@ -141,7 +141,8 @@ test('demo: ?state=offline holds writes until the network is back', () => withDe
 
 test('demo: ?state=loading waits for data that never comes', () => withDemo('state=loading', async (app) => {
   await app.settle(200);
-  assert.equal(app.$('auth-button').textContent, 'Loading…');
+  assert.ok(app.$('auth-button').classList.contains('skel'), 'the account button is a placeholder');
+  assert.ok(app.document.body.classList.contains('booting'), 'the page shows placeholders');
   assert.equal(rows(app).length, 0);
 }));
 

@@ -1,0 +1,92 @@
+/* Page states: first load (body.booting), signed out (body.signed-out), and the
+   small pieces shared by empty states. main.js and auth.js set the classes. */
+
+/* Card footers (counts under Tonight, the break button under Schedule) */
+.panel-foot { border-top: 1px solid var(--line); font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--muted); }
+.panel-foot #todo-count, .panel-foot #done-count { color: var(--text); }
+
+/* The schedule's one-line status ("Pick a start time…"), written by schedule-view.js */
+.empty-note {
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4); text-align: center;
+  font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--muted);
+}
+.empty-note::before {
+  content: ''; width: 28px; height: 28px; background: currentColor; opacity: .85;
+  -webkit-mask: var(--icon-clock) center / contain no-repeat; mask: var(--icon-clock) center / contain no-repeat;
+}
+.empty-note:empty, .empty-note.hidden { display: none; }
+:root {
+  --icon-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+/* ------------------------------------------------------------------ *
+ * First load with nothing saved on this device: placeholders until the
+ * account check answers (no "Nothing here yet" for someone with tasks).
+ * ------------------------------------------------------------------ */
+.boot-skel { display: none; }
+body.booting .boot-skel { display: block; }
+body.booting #tonight-list, body.booting #tonight-empty, body.booting #quick-row,
+body.booting #schedule-list, body.booting #schedule-empty, body.booting #calendar-grid,
+body.booting #main-grid .panel-foot, body.booting #clear-tonight, body.booting #week-toolbar { display: none !important; }
+body.booting #sched-controls { opacity: .45; pointer-events: none; }
+
+.skel-list { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.skel-row { display: flex; align-items: center; gap: var(--sp-3); height: 52px; padding: 0 var(--sp-3); }
+.skel-row + .skel-row { border-top: 1px solid var(--line); }
+.skel-dot { width: 20px; height: 20px; border-radius: 50%; flex: none; }
+.skel-line { height: 12px; border-radius: var(--r-pill); }
+.skel-pill { width: 48px; height: 24px; border-radius: var(--r-pill); margin-left: auto; flex: none; }
+.skel-block { height: 120px; border-radius: var(--r-lg); }
+
+/* Planner: a day picker and one card below 1024px (the day-at-a-time planner),
+   five tall cards on wider screens */
+body.booting .skel-planner { display: grid; gap: var(--sp-4); }
+.skel-daypick { height: 56px; border-radius: var(--r-lg); }
+.skel-card { height: 140px; border-radius: var(--r-card); }
+.skel-planner .skel-card ~ .skel-card { display: none; }
+@media (min-width: 1024px) {
+  body.booting:not(.compact) .skel-planner { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.booting:not(.compact) .skel-daypick { display: none; }
+  body.booting:not(.compact) .skel-planner .skel-card { display: block; height: 220px; }
+}
+
+/* The account check is taking a while: "Still connecting…" and Try again */
+#boot-slow { display: none; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); font-size: var(--fs-footnote); color: var(--muted); }
+body.booting.boot-slow #boot-slow { display: flex; }
+
+/* ------------------------------------------------------------------ *
+ * Signed out: one welcome card with Log in / Create account in place of
+ * Tonight, the schedule and the planner.
+ * ------------------------------------------------------------------ */
+#welcome { display: none; }
+body.signed-out #welcome { display: flex; }
+body.signed-out #main-grid, body.signed-out #planner, body.signed-out #boot-slow,
+body.signed-out #tabbar, body.signed-out #history-tab, body.signed-out #topbar-add { display: none !important; }
+
+.welcome {
+  max-width: 440px; margin: var(--sp-6) auto 0; padding: var(--sp-8) var(--sp-6); text-align: center;
+  flex-direction: column; align-items: center; gap: var(--sp-3);
+}
+.welcome-icon {
+  width: 56px; height: 56px; border-radius: 14px; background: var(--accent-fill); color: var(--on-accent);
+  display: grid; place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.welcome-title { font-size: var(--fs-title2); line-height: var(--lh-title2); font-weight: var(--fw-bold); letter-spacing: -.015em; }
+.welcome-body { font-size: var(--fs-body); line-height: 1.45; color: var(--muted); max-width: 34ch; }
+.welcome-foot { font-size: var(--fs-footnote); line-height: var(--lh-footnote); color: var(--muted); }
+.welcome-actions { width: 100%; display: grid; gap: var(--sp-2); margin-top: var(--sp-2); }
+.welcome .btn-block { height: 48px; }
+#welcome-retry { margin-top: var(--sp-2); }
+body.no-database .welcome-actions, body.no-database .welcome-foot { display: none; }
+
+/* The phone's card padding (compact.css) is tighter than the welcome card wants */
+body.compact .welcome { padding: var(--sp-8) var(--sp-5) !important; margin-top: var(--sp-2); }
+
+/* "Back to work" during a break was red (3.4:1, and red means delete). schedule-view.js
+   writes the button's colours inline, so this restyles that one state as a primary button. */
+#break-btn[style*="var(--danger)"] {
+  background: var(--accent-fill) !important; color: var(--on-accent) !important; border-color: transparent !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+}

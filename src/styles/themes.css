@@ -1,5 +1,9 @@
 /* Theme colours as CSS variables. The class on <body> (theme-midnight, ...) picks one;
-   the inline script in index.html sets it before first paint. */
+   the inline script in index.html sets it before first paint.
+   Every pair the app draws meets WCAG AA in every theme: text 4.5:1 on --panel and
+   --panel-2 (--muted, --accent as text, --good, --warn, --danger), white or dark text
+   on --accent-fill and --good, and 3:1 for --edge (unchecked circles, boxes, switch
+   tracks). tests/visual.test.mjs checks them. */
 :root, body.theme-midnight, .theme-midnight {
   color-scheme: dark;
   --bg: #0a0d14;
@@ -11,8 +15,9 @@
   --accent: #5b8def;
   --good: #3ecf8e;
   --warn: #f0a742;
-  --danger: #e04a4a;
-  --edge: #4a5468;      /* unchecked circles and boxes */
+  --danger: #ec5b5b;   /* 4.76:1 on panel-2 */
+  --edge: #67738d;     /* unchecked circles and boxes: 3:1 or more on panel and panel-2 */
+  --accent-fill: #3d6fe0; /* primary buttons: white on it is 4.62:1 (on --accent it was 3.23) */
   --on-accent: #ffffff; /* text on accent / good fills */
   --on-good: #08130d;
 }
@@ -20,34 +25,34 @@ body.theme-ocean, .theme-ocean {
   color-scheme: dark;
   --bg: #071316; --panel: #0f2126; --panel-2: #163037; --line: #22434c;
   --text: #e2f1f2; --muted: #82a0a6; --accent: #2fb3c9; --good: #4ad4a4;
-  --warn: #efa94a; --danger: #e0655a; --edge: #3d626b;
+  --warn: #efa94a; --danger: #e4776e; --edge: #6a8a93; --accent-fill: #2fb3c9;
   --on-accent: #04191d; --on-good: #04191d;
 }
 body.theme-forest, .theme-forest {
   color-scheme: dark;
   --bg: #0a1310; --panel: #12211b; --panel-2: #1b3028; --line: #264337;
   --text: #e6f2ea; --muted: #86a496; --accent: #5cc98a; --good: #8fd94f;
-  --warn: #e8b04c; --danger: #d9614f; --edge: #3c6151;
+  --warn: #e8b04c; --danger: #df7a6b; --edge: #6a8578; --accent-fill: #5cc98a;
   --on-accent: #06170f; --on-good: #06170f;
 }
 body.theme-plum, .theme-plum {
   color-scheme: dark;
   --bg: #120c18; --panel: #1d1526; --panel-2: #2a1f37; --line: #3a2b4b;
   --text: #f0e9f6; --muted: #a294b0; --accent: #b07be0; --good: #52cf9a;
-  --warn: #edaa55; --danger: #e05f7a; --edge: #5b4670;
+  --warn: #edaa55; --danger: #e05f7a; --edge: #857199; --accent-fill: #b07be0;
   --on-accent: #17091f; --on-good: #07160f;
 }
 body.theme-daylight, .theme-daylight {
   color-scheme: light;
   --bg: #f4f6fb; --panel: #ffffff; --panel-2: #eef1f8; --line: #dde2ee;
-  --text: #161c28; --muted: #64708a; --accent: #2f5fd0; --good: #158a5c;
-  --warn: #b96a06; --danger: #c8362f; --edge: #b6bfd2;
+  --text: #161c28; --muted: #5a6680; --accent: #2f5fd0; --good: #127a51;
+  --warn: #a05a05; --danger: #c8362f; --edge: #7f8aa3; --accent-fill: #2f5fd0;
   --on-accent: #ffffff; --on-good: #ffffff;
 }
 body.theme-paper, .theme-paper {
   color-scheme: light;
   --bg: #f5f1e8; --panel: #fffdf8; --panel-2: #efe9db; --line: #ddd4c2;
-  --text: #2a2419; --muted: #7a705d; --accent: #a06a2c; --good: #4a7c2f;
-  --warn: #b05c17; --danger: #b23b2c; --edge: #c2b7a1;
+  --text: #2a2419; --muted: #6b6150; --accent: #8a5a22; --good: #3f6b27;
+  --warn: #9a4f12; --danger: #b23b2c; --edge: #8d8470; --accent-fill: #8a5a22;
   --on-accent: #fffdf8; --on-good: #fffdf8;
 }

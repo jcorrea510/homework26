@@ -14,7 +14,8 @@ const stamps = (text) => [...text.matchAll(/assets\/([\w.-]+)\?v=([0-9a-f]+)/g)]
 
 test('index.html stamps match the files in assets/', () => {
   const found = stamps(read('index.html'));
-  for (const f of ['app.css', 'app.js', 'firebase.js', 'sortable.js', 'inter.woff2']) {
+  // The Inter font isn't preloaded (Apple devices use the system font); sw.js still caches it.
+  for (const f of ['app.css', 'app.js', 'firebase.js', 'sortable.js']) {
     assert.ok(found.some(([n]) => n === f), `index.html references assets/${f}`);
   }
   for (const [f, v] of found) assert.equal(v, hash(f), `assets/${f} stamp`);
@@ -24,6 +25,7 @@ test('sw.js caches the same versions', () => {
   const sw = read('sw.js');
   const list = JSON.parse(/const ASSETS = (\[[^\]]*\]);/.exec(sw)[1]);
   const page = new Set(stamps(read('index.html')).map(([f, v]) => `assets/${f}?v=${v}`));
+  page.add(`assets/inter.woff2?v=${hash('inter.woff2')}`);
   assert.deepEqual(list.sort(), [...page].sort());
 });
 

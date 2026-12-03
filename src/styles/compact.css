@@ -1,4 +1,3 @@
 /* Phone layout (body.compact is set below 640px wide). */
 /* Phone layout */
-body.compact .panel { padding: .85rem !important; border-radius: 14px; }
-body.compact h1 { font-size: 1.5rem; }
+body.compact .panel { padding: var(--sp-4) !important; }
