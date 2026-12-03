@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="robots" content="noindex, nofollow">
+<!-- Generated from index.html by npm run assets (scripts/demo.mjs). Don't edit: edit index.html. -->
+<script>
+  // Demo page: sample data only. Saved settings live in memory, so the real app's theme
+  // and data in this browser are never read or changed, and a reload starts fresh.
+  (function () {
+    var items = {};
+    window.__hhDemoStorage = {
+      get length() { return Object.keys(items).length; },
+      key: function (i) { var k = Object.keys(items)[i]; return k === undefined ? null : k; },
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(items, k) ? items[k] : null; },
+      setItem: function (k, v) { items[String(k)] = String(v); },
+      removeItem: function (k) { delete items[k]; },
+      clear: function () { items = {}; }
+    };
+    var t = new URLSearchParams(location.search).get('theme');
+    if (["midnight","ocean","forest","plum","daylight","paper"].indexOf(t) >= 0) window.__hhDemoStorage.setItem('hh-theme', t);
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Homework Hub demo</title>
+<link rel="modulepreload" href="assets/app-demo.js?v=f2549d64b7">
+<meta name="theme-color" content="#5b8def" id="meta-theme-color">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Homework">
+<meta name="description" content="Plan tonight's homework, time each task and keep the week on track.">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/inter.woff2?v=3100e775e8" as="font" type="font/woff2" crossorigin>
+<script src="assets/sortable.js?v=8a9889aecc" defer></script>
+<!-- All styles: src/styles/*.css plus Tailwind, prebuilt by npm run assets. -->
+<link rel="stylesheet" href="assets/app.css?v=83d610316e">
+</head>
+<body class="min-h-screen">
+<script>
+  // Before anything paints: last theme and phone layout, so the app opens looking like itself.
+  (function () {
+    var t = 'midnight';
+    try { t = window.__hhDemoStorage.getItem('hh-theme') || t; } catch (e) {}
+    document.body.classList.add('theme-' + t);
+    if (window.matchMedia('(max-width: 640px)').matches) document.body.classList.add('compact');
+    var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim();
+    if (accent) document.getElementById('meta-theme-color').setAttribute('content', accent);
+  })();
+</script>
+
+<nav id="topbar" aria-label="Top bar">
+  <div class="topbar-inner">
+    <div id="topbar-title" aria-hidden="true">Homework Hub</div>
+    <div class="topbar-actions">
+      <span id="user-info" class="hidden"></span>
+      <button id="history-tab" class="icon-btn" aria-label="Open menu" title="Menu"><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="M15 4v16"/></svg></button>
+      <button id="auth-button" class="auth-btn">Loading…</button>
+    </div>
+  </div>
+</nav>
+
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+
+  <!-- Header -->
+  <header id="page-header" class="mb-6">
+    <p id="today-label" class="eyebrow"></p>
+    <h1 id="large-title" class="large-title">Homework Hub</h1>
+  </header>
+
+  <!-- Tonight + Schedule -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-8">
+
+    <!-- Tonight -->
+    <section class="panel p-5 sm:p-6">
+      <div class="flex items-baseline justify-between mb-1">
+        <h2 class="text-xl font-bold">Tonight</h2>
+        <button id="clear-tonight" class="text-btn">Clear list</button>
+      </div>
+      <p class="text-xs mb-4" style="color:var(--muted)">Drag to set the order you'll work in.</p>
+
+      <ul id="tonight-list" class="space-y-2 mb-4"></ul>
+      <p id="tonight-empty" class="text-sm py-6 text-center hidden" style="color:var(--muted)">
+        Nothing here yet. Add assignments in the week planner below, or type a quick task.
+      </p>
+
+      <div class="flex gap-2">
+        <input id="custom-task-input" type="text" placeholder="Quick task…" class="field flex-1 min-w-0 px-3 py-2 text-sm"/>
+        <button id="add-custom" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Add</button>
+      </div>
+
+      <div class="flex justify-between text-xs mt-4 pt-4" style="color:var(--muted);border-top:1px solid var(--line)">
+        <span>Left: <span id="todo-count" class="font-semibold" style="color:var(--text)">0</span></span>
+        <span>Done: <span id="done-count" class="font-semibold" style="color:var(--text)">0</span></span>
+      </div>
+    </section>
+
+    <!-- Schedule -->
+    <section class="panel p-5 sm:p-6 flex flex-col">
+      <div class="flex items-baseline justify-between mb-4">
+        <h2 class="text-xl font-bold">Schedule</h2>
+        <div class="flex items-baseline gap-3">
+          <span id="finish-label" class="text-xs" style="color:var(--muted)"></span>
+          <button id="focus-enter" class="hidden text-btn">Focus</button>
+        </div>
+      </div>
+
+      <div id="sched-controls" class="flex flex-wrap items-center gap-2 mb-4">
+        <div id="start-group" class="flex items-center gap-2">
+          <label for="schedule-start-time-input" class="text-xs" style="color:var(--muted)">Start at</label>
+          <input type="time" id="schedule-start-time-input" class="field px-3 text-sm"/>
+          <button id="current-time" class="px-3 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Now</button>
+        </div>
+        <div id="sched-actions" class="ml-auto flex items-center gap-2">
+          <button id="stop-schedule" class="hidden px-3 py-1.5 rounded-lg text-sm font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Stop</button>
+          <button id="generate-schedule" class="px-4 py-1.5 rounded-lg text-sm font-semibold" style="background:var(--accent)">Start schedule</button>
+        </div>
+      </div>
+
+      <ul id="schedule-list" class="space-y-2 flex-1"></ul>
+      <p id="schedule-empty" class="text-sm py-8 text-center" style="color:var(--muted)"></p>
+
+      <div class="mt-4 pt-4" style="border-top:1px solid var(--line)">
+        <button id="break-btn" class="w-full px-4 py-2.5 rounded-xl font-semibold text-sm" style="background:var(--panel-2);border:1px solid var(--line)">Take a break</button>
+        <p id="break-info" class="text-xs text-center mt-2" style="color:var(--muted)"></p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Week planner -->
+  <section>
+    <div id="week-head" class="flex flex-wrap items-center justify-between gap-3 mb-2">
+      <h2 class="text-xl font-bold">Week planner</h2>
+      <div id="week-toolbar" class="flex flex-wrap items-center gap-2">
+        <button id="toggle-durations" class="text-btn">Show times</button>
+        <button id="edit-courses" class="text-btn">Edit courses</button>
+        <div class="nav-group">
+        <button id="prev-week" aria-label="Previous week">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button id="this-week">Today</button>
+        <button id="next-week" aria-label="Next week">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        </div>
+      </div>
+    </div>
+    <p id="week-label" class="text-sm mb-4" style="color:var(--muted)"></p>
+    <div id="calendar-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4 items-start"></div>
+  </section>
+
+</div>
+
+<!-- Message / confirm modal -->
+<div id="message-modal" class="hidden modal-overlay">
+  <div class="modal-content">
+    <p id="modal-text" class="text-base mb-5"></p>
+    <div class="flex gap-2 justify-end">
+      <button id="modal-cancel-btn" class="hidden px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Cancel</button>
+      <button id="modal-close-btn" class="px-5 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="mini-player" class="hidden">
+  <div class="flex items-center gap-2">
+    <button id="mini-prev" class="mini-ctl" title="Previous"></button>
+    <button id="mini-play" class="mini-ctl" title="Play"></button>
+    <button id="mini-next" class="mini-ctl" title="Next"></button>
+    <div class="flex-1 min-w-0 ml-1">
+      <div id="mini-title" class="text-xs font-semibold truncate">Loading\u2026</div>
+      <div class="flex items-center gap-2 mt-1">
+        <span id="mini-cur" class="text-xs countdown shrink-0" style="color:var(--muted)">0:00</span>
+        <div id="mini-track" class="bar flex-1 cursor-pointer"><div id="mini-fill" style="width:0%"></div></div>
+        <span id="mini-dur" class="text-xs countdown shrink-0" style="color:var(--muted)">0:00</span>
+      </div>
+    </div>
+    <button id="mini-close" class="shrink-0 text-lg leading-none px-1" title="Hide controls" style="color:var(--muted)">&times;</button>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<!-- Sidebar -->
+<!-- iPhone menu: one button that expands into the sections -->
+<nav id="tabbar" aria-label="Sections">
+  <div class="tab-items" id="tab-items">
+    <button data-go="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Add</span></button>
+    <button data-go="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/></svg><span>To-do</span></button>
+    <button data-go="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span></button>
+    <button data-go="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><span>More</span></button>
+  </div>
+  <button id="tab-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="tab-items">
+    <svg class="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <svg class="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</nav>
+<div id="history-scrim" class="hidden"></div>
+<aside id="history-drawer" aria-label="Menu">
+  <div class="flex items-center justify-between px-5 pt-5 pb-3">
+    <h2 id="drawer-title" class="text-lg font-bold">History</h2>
+    <button id="history-close" aria-label="Close menu" class="round-btn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="drawer-seg" class="grid grid-cols-3 gap-1 mx-5 mb-4 p-1 rounded-xl" style="background:var(--panel-2)">
+    <button class="drawer-tab" data-tab="add">Add</button>
+    <button class="drawer-tab" data-tab="todo">To-do</button>
+    <button class="drawer-tab active" data-tab="history">History</button>
+    <button class="drawer-tab" data-tab="upcoming">Upcoming</button>
+    <button class="drawer-tab" data-tab="music">Music</button>
+    <button class="drawer-tab" data-tab="settings">Settings</button>
+  </div>
+
+  <div class="flex-1 overflow-y-auto px-5 pb-8 relative">
+
+    <!-- Add -->
+    <div data-panel="add" class="panel-off">
+      <p class="text-xs mb-2" style="color:var(--muted)">Type it the way you'd say it. Enter to run.</p>
+      <input id="cmd-input" class="field w-full px-3 py-2.5 text-sm" placeholder="worksheet due thursday 30min math" autocomplete="off">
+      <div id="cmd-slots" class="grid grid-cols-2 gap-2 mt-3">
+        <div class="slot idle" data-slot="course">
+          <div class="slot-label"><span class="slot-mark"></span>Course</div>
+          <div class="slot-value">&mdash;</div>
+        </div>
+        <div class="slot idle" data-slot="title">
+          <div class="slot-label"><span class="slot-mark"></span>Title</div>
+          <div class="slot-value">&mdash;</div>
+        </div>
+        <div class="slot idle" data-slot="due">
+          <div class="slot-label"><span class="slot-mark"></span>Due</div>
+          <div class="slot-value">&mdash;</div>
+        </div>
+        <div class="slot idle" data-slot="length">
+          <div class="slot-label"><span class="slot-mark"></span>Length</div>
+          <div class="slot-value">&mdash;</div>
+        </div>
+      </div>
+      <div id="cmd-tonight" class="chip mt-2" style="display:none;border-color:var(--accent)">goes on tonight's list</div>
+      <div id="cmd-simple" class="mt-3"></div>
+      <p id="cmd-note" class="text-xs mt-2" style="color:var(--muted)"></p>
+      <button id="cmd-run" class="w-full mt-3 px-3 py-2.5 rounded-xl text-sm font-semibold" style="background:var(--accent);color:var(--on-accent)">Add</button>
+      <div class="mt-6 pt-4 text-xs space-y-1.5" style="border-top:1px solid var(--line);color:var(--muted)">
+        <div class="font-semibold mb-1" style="color:var(--text)">It understands</div>
+        <div class="mono">essay due friday 45min english</div>
+        <div class="mono">cs lab 1h tomorrow tonight</div>
+        <div class="mono">read ch 4 sep 12 math</div>
+        <div class="mono">done math worksheet</div>
+        <div class="mono">tonight spanish essay</div>
+        <div class="mono">start 7:30pm</div>
+      </div>
+    </div>
+
+    <!-- To-do -->
+    <div data-panel="todo" class="panel-off">
+      <p class="text-xs mb-3" style="color:var(--muted)">
+        Enter for a new line, Tab to nest it under the one above, Shift+Tab to pull it back out.
+      </p>
+      <div id="todo-doc"></div>
+      <button id="todo-clear" class="hidden text-xs hover:underline mt-4" style="color:var(--muted)">Clear finished</button>
+    </div>
+
+    <!-- History -->
+    <div data-panel="history">
+      <p id="history-total" class="text-xs mb-3" style="color:var(--muted)"></p>
+      <div id="history-body" class="space-y-2"></div>
+    </div>
+
+    <!-- Upcoming -->
+    <div data-panel="upcoming" class="panel-off">
+      <p class="text-xs mb-3" style="color:var(--muted)">Everything unfinished that isn't already on tonight's list.</p>
+      <div id="upcoming-body" class="space-y-3"></div>
+    </div>
+
+    <!-- Music -->
+    <div data-panel="music" class="panel-off space-y-5">
+      <div>
+        <h3 class="text-sm font-semibold mb-1">Your playlist</h3>
+        <p class="text-xs mb-2" style="color:var(--muted)">Paste a YouTube or Spotify link and it stays here.</p>
+        <div class="flex gap-2">
+          <input id="music-url" class="field flex-1 min-w-0 px-2 py-1.5 text-xs" placeholder="https://…">
+          <button id="music-save" class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background:var(--accent);color:var(--on-accent)">Load</button>
+        </div>
+        <p id="music-error" class="text-xs mt-2" style="color:var(--danger)"></p>
+        <div class="flex gap-2 mt-3">
+          <button id="music-popout" class="hidden flex-1 px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Show player controls</button>
+          <button id="music-pin" class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Pin sidebar open</button>
+        </div>
+        <p id="pin-hint" class="text-xs mt-2" style="color:var(--muted)"></p>
+        <div id="music-frame" class="mt-3"></div>
+      </div>
+      <div style="border-top:1px solid var(--line)" class="pt-4">
+        <h3 class="text-sm font-semibold mb-1">Focus sound</h3>
+        <p class="text-xs mb-2" style="color:var(--muted)">Generated live, so it never repeats and never ends. Ambient texture rather than real music.</p>
+        <div class="flex gap-2">
+          <button class="amb-btn" data-amb="keys">Calm keys</button>
+          <button class="amb-btn" data-amb="drift">Drift</button>
+          <button class="amb-btn" data-amb="off">Off</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div data-panel="settings" class="panel-off space-y-5">
+      <div>
+        <h3 class="text-sm font-semibold mb-2">Theme</h3>
+        <div id="theme-grid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <div style="border-top:1px solid var(--line)" class="pt-4 space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold">Default task length</div>
+            <div class="text-xs" style="color:var(--muted)">Used when a course has no history yet.</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="deflen-down" class="w-7 h-7 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">&minus;</button>
+            <span id="deflen-value" class="w-12 text-center text-sm font-semibold countdown"></span>
+            <button id="deflen-up" class="w-7 h-7 rounded-lg" style="background:var(--panel-2);border:1px solid var(--line)">+</button>
+          </div>
+        </div>
+
+        <button id="set-smart" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Learn from my times</span>
+            <span class="text-xs" style="color:var(--muted)">New tasks use your median for that course.</span>
+          </span>
+          <span class="switch" id="sw-smart"></span>
+        </button>
+
+        <button id="set-chime" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Chime when time's up</span>
+            <span class="text-xs" style="color:var(--muted)">Two soft notes on the active task.</span>
+          </span>
+          <span class="switch" id="sw-chime"></span>
+        </button>
+
+        <button id="set-autoadd" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Auto-add tomorrow's work</span>
+            <span class="text-xs" style="color:var(--muted)">Off means the daily reset only clears finished tasks.</span>
+          </span>
+          <span class="switch" id="sw-autoadd"></span>
+        </button>
+
+        <div id="live-setting" class="pt-1">
+          <div class="flex items-center justify-between gap-3">
+            <span>
+              <span class="text-sm font-semibold block">Live Activity</span>
+              <span class="text-xs block mt-0.5" style="color:var(--muted)">Your current task and its countdown on the Lock Screen and in the Dynamic Island, through the free PushWard app.</span>
+            </span>
+            <span id="live-status" class="text-xs font-semibold shrink-0" style="color:var(--muted)"></span>
+          </div>
+          <div id="live-connect" class="mt-2">
+            <div class="flex gap-2">
+              <input id="live-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your PushWard key" class="field flex-1 min-w-0 px-3 text-sm" style="height:var(--ctl-h)">
+              <button id="live-save" class="px-4 rounded-lg text-sm font-semibold shrink-0" style="background:var(--accent);height:var(--ctl-h)">Connect</button>
+            </div>
+            <details class="mt-2 text-xs" style="color:var(--muted)">
+              <summary class="cursor-pointer font-semibold" style="color:var(--accent)">How to get a key (2 minutes)</summary>
+              <ol class="list-decimal ml-5 mt-2 space-y-1">
+                <li>Install <b>PushWard</b> from the App Store, open it and sign in. Allow notifications and Live Activities.</li>
+                <li>In PushWard's <b>Settings</b>, tap <b>Reveal</b> on your integration key (it starts with <span class="mono">hlk_</span>) and copy it.</li>
+                <li>Paste it above, press <b>Connect</b>, then <b>Test</b>.</li>
+              </ol>
+              <p class="mt-2">The free plan covers about 250 card updates a month. The app only updates the card when something changes: starting, finishing a task, breaks, and the end of the night.</p>
+            </details>
+          </div>
+          <div id="live-connected" class="hidden mt-2 flex gap-2">
+            <button id="live-test" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h)">Test</button>
+            <button id="live-off" class="flex-1 px-3 rounded-lg text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:var(--ctl-h);color:var(--danger)">Disconnect</button>
+          </div>
+          <p id="live-msg" class="text-xs mt-2" style="color:var(--muted)"></p>
+        </div>
+
+        <div id="locktimer-setting">
+          <button id="set-locktimer" class="w-full flex items-center justify-between gap-3 text-left">
+            <span>
+              <span class="text-sm font-semibold block">Clock timer instead</span>
+              <span class="text-xs" style="color:var(--muted)">No account needed: starts the iPhone Clock timer through Shortcuts. It shows only the time, not the task.</span>
+            </span>
+            <span class="switch" id="sw-locktimer"></span>
+          </button>
+          <details class="mt-2 text-xs" style="color:var(--muted)">
+            <summary class="cursor-pointer font-semibold" style="color:var(--accent)">One-time setup (1 minute)</summary>
+            <ol class="list-decimal ml-5 mt-2 space-y-1">
+              <li>Open the <b>Shortcuts</b> app and tap <b>+</b>.</li>
+              <li>Add the action <b>Start Timer</b>.</li>
+              <li>Tap its number, choose <b>Shortcut Input</b>, and set the unit to <b>seconds</b>.</li>
+              <li>Name the shortcut exactly <b>Homework Timer</b>.</li>
+              <li>Turn this switch on, then press <b>Test</b>.</li>
+            </ol>
+            <button id="locktimer-test" class="mt-2 px-4 rounded-lg text-xs font-semibold" style="background:var(--panel-2);border:1px solid var(--line);height:32px">Test (1 minute timer)</button>
+          </details>
+        </div>
+
+        <button id="set-durations" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Show times in the planner</span>
+            <span class="text-xs" style="color:var(--muted)">Edit how long each assignment takes from the week grid.</span>
+          </span>
+          <span class="switch" id="sw-durations"></span>
+        </button>
+      </div>
+
+      <div style="border-top:1px solid var(--line)" class="pt-4 space-y-3">
+        <h3 class="text-sm font-semibold">Focus mode</h3>
+
+        <div>
+          <div class="text-sm font-semibold mb-1">Schedule</div>
+          <div class="flex gap-1 p-1 rounded-lg" style="background:var(--panel-2)">
+            <button class="seg" data-focussched="none">Hide</button>
+            <button class="seg" data-focussched="next">Next only</button>
+            <button class="seg" data-focussched="all">Full list</button>
+          </div>
+        </div>
+
+        <button id="set-focusmusic" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Music controls</span>
+            <span class="text-xs" style="color:var(--muted)">Play, skip and scrub without leaving focus.</span>
+          </span>
+          <span class="switch" id="sw-focusmusic"></span>
+        </button>
+
+        <button id="set-focusworked" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Time worked today</span>
+            <span class="text-xs" style="color:var(--muted)">Finished tasks plus the one you're on.</span>
+          </span>
+          <span class="switch" id="sw-focusworked"></span>
+        </button>
+
+        <button id="set-focusclock" class="w-full flex items-center justify-between gap-3 text-left">
+          <span>
+            <span class="text-sm font-semibold block">Clock</span>
+            <span class="text-xs" style="color:var(--muted)">The actual time, next to your countdown.</span>
+          </span>
+          <span class="switch" id="sw-focusclock"></span>
+        </button>
+      </div>
+
+      <div style="border-top:1px solid var(--line)" class="pt-4">
+        <h3 class="text-sm font-semibold mb-2">Courses</h3>
+        <button id="settings-courses" class="w-full px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Edit courses</button>
+      </div>
+
+      <div style="border-top:1px solid var(--line)" class="pt-4">
+        <h3 class="text-sm font-semibold mb-1">Install</h3>
+        <p id="install-hint" class="text-xs mb-2" style="color:var(--muted)"></p>
+        <button id="install-btn" class="hidden w-full px-3 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent);color:var(--on-accent)">Add to home screen</button>
+      </div>
+    </div>
+
+  </div>
+</aside>
+
+<!-- Focus mode -->
+<div id="focus-overlay" class="hidden">
+  <div id="focus-label" class="text-base font-semibold mb-2"></div>
+  <div id="focus-clock" class="countdown"></div>
+  <div id="focus-note" class="text-sm mt-2 mb-8" style="color:var(--muted)"></div>
+  <div class="bar w-full mb-8" style="max-width:520px"><div id="focus-fill" style="width:0%"></div></div>
+  <div id="focus-actions" class="flex flex-wrap gap-2 justify-center">
+    <button id="focus-done" class="px-6 py-3 rounded-xl font-semibold" style="background:var(--good);color:var(--on-good)">Done, next up</button>
+    <button id="focus-minus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">&minus;5</button>
+    <button id="focus-plus" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">+5</button>
+    <button id="focus-break" class="px-4 py-3 rounded-xl font-medium" style="background:var(--panel-2);border:1px solid var(--line)">Break</button>
+  </div>
+  <div id="focus-extras" class="w-full mt-8" style="max-width:520px">
+    <div id="focus-stats" class="flex justify-center gap-6 text-sm mb-5"></div>
+    <div id="focus-upnext" class="text-left space-y-1"></div>
+    <div id="focus-music-slot" class="mt-5"></div>
+  </div>
+  <button id="focus-exit" class="mt-8 text-sm hover:underline" style="color:var(--muted)">Leave focus mode</button>
+</div>
+
+<!-- Courses modal -->
+<div id="courses-modal" class="hidden modal-overlay">
+  <div class="modal-content">
+    <h2 class="text-xl font-bold mb-1">Courses</h2>
+    <p class="text-xs mb-4" style="color:var(--muted)">These are the subjects that show up on every day of the planner.</p>
+    <div id="courses-rows" class="space-y-2 mb-3 max-h-72 overflow-y-auto pr-1"></div>
+    <button id="courses-add" class="text-sm hover:underline" style="color:var(--accent)">Add a course</button>
+    <p id="courses-note" class="text-xs mt-4" style="color:var(--muted)">Renaming a course moves its assignments with it. Removing one keeps its assignments under Other.</p>
+    <p id="courses-error" class="text-sm mt-2" style="color:var(--danger)"></p>
+    <div class="flex gap-2 justify-end mt-5">
+      <button id="courses-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold" style="background:var(--panel-2);border:1px solid var(--line)">Cancel</button>
+      <button id="courses-save" class="px-5 py-2 rounded-xl text-sm font-semibold" style="background:var(--accent)">Save courses</button>
+    </div>
+  </div>
+</div>
+
+<!-- Auth modal -->
+<div id="auth-modal" class="hidden modal-overlay">
+  <div class="modal-content">
+    <h2 id="auth-title" class="text-xl font-bold mb-4">Log in</h2>
+    <p id="auth-error-msg" class="text-sm mb-3" style="color:var(--danger)"></p>
+    <form id="auth-form" class="space-y-3">
+      <input type="email" id="auth-email" placeholder="Email" autocomplete="email" class="field w-full px-3 py-2.5 text-sm" required>
+      <input type="password" id="auth-password" placeholder="Password" autocomplete="current-password" class="field w-full px-3 py-2.5 text-sm" required>
+      <button type="submit" id="auth-submit-btn" class="w-full px-5 py-2.5 rounded-xl text-sm font-semibold" style="background:var(--accent)">Log in</button>
+    </form>
+    <div class="flex justify-between items-center mt-4">
+      <button id="auth-toggle-btn" class="text-sm hover:underline" style="color:var(--accent)">Need an account? Sign up</button>
+      <button id="auth-cancel-btn" class="text-sm hover:underline" style="color:var(--muted)">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- The app: src/app/*.js, bundled by npm run assets. -->
+<script type="module" src="assets/app-demo.js?v=f2549d64b7"></script>
+<div id="demo-badge" role="note" style="position:fixed;top:calc(env(safe-area-inset-top, 0px) + 4px);left:calc(env(safe-area-inset-left, 0px) + 4px);z-index:2147483000;pointer-events:none;padding:2px 8px;border-radius:999px;font:600 10px/16px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:.02em;color:#fff;background:rgba(17,24,39,.72);border:1px solid rgba(255,255,255,.18)">Demo — sample data</div>
+<script>
+  if (new URLSearchParams(location.search).get('badge') === '0') document.getElementById('demo-badge').remove();
+</script>
+</body>
+</html>
