@@ -23,7 +23,8 @@ async function sendOne(id) {
   if (!row) return;
   if (row.kind === 'live') { await syncLive(row.uid); return; }
   const subs = await sql`SELECT endpoint, p256dh, auth FROM hh_push_subs WHERE uid = ${row.uid}`;
-  const payload = JSON.stringify({ title: row.title, body: row.body, tag: 'hh-schedule' });
+  // One tag for all of them, so a newer one (say Time's up) replaces the last (5 minutes left)
+  const payload = JSON.stringify({ title: row.title, body: row.body, tag: 'hh-schedule', kind: row.kind });
   for (const sub of subs) {
     if (await deps.send(sub, payload) === 'gone') {
       await sql`DELETE FROM hh_push_subs WHERE endpoint = ${sub.endpoint}`;

@@ -6,7 +6,8 @@
 // only do these two things to the task the card is showing.
 //
 // It makes the same change the app's own Done / +5 min would, in Firestore,
-// then rebuilds the notification plan and the Lock Screen card from it. If
+// then rebuilds the notification plan and the Lock Screen card from it, with
+// the user's notification settings (settings.notify, read with the rest). If
 // the app is open it sees the change through its usual live listener.
 import { applyAction, computeSchedule, planLive, planPushItems } from './_schedule.js';
 import { checkAccess, commitAction, loadState, safeId } from './_fire.js';
@@ -53,6 +54,6 @@ export default route(['GET', 'POST'], async (req) => {
   const now = Date.now();
   const info = computeSchedule(result.tasks, result.meta, state.defaultMinutes, now);
   const live = planLive(info, result.meta, { tz, colors });
-  const items = cleanItems(planPushItems(info, result.meta, now, tz), now);
+  const items = cleanItems(planPushItems(info, result.meta, now, tz, state.notify), now);
   return { ok: true, did: a, ...(await savePlan(uid, items, live, hostOf(req), now)) };
 });
