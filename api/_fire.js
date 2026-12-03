@@ -12,6 +12,31 @@ const PROJECT = 'thelog26hw';
 const APP_ID = 'default-app-id';   // index.html uses this when no __app_id is set
 const BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
+/**
+ * The service account from FIREBASE_SERVICE_ACCOUNT. Accepts the JSON file as
+ * pasted, with real line breaks inside the key, wrapped in quotes, or base64.
+ * Errors say what shape the value has, never any of its content.
+ */
+function serviceAccount() {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  if (!raw) throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT is empty or not set for this deployment.');
+  const tries = [raw];
+  // real line breaks inside the private key
+  tries.push(raw.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`));
+  if (!raw.startsWith('{')) {
+    try { tries.push(Buffer.from(raw, 'base64').toString('utf8').trim()); } catch { /* not base64 */ }
+  }
+  for (const t of tries) {
+    let v;
+    try { v = JSON.parse(t); } catch { continue; }
+    if (typeof v === 'string') { try { v = JSON.parse(v); } catch { continue; } }   // pasted in quotes
+    if (v && typeof v === 'object') return v;
+  }
+  const shape = raw.startsWith('{') ? 'starts with { but is not valid JSON (cut off?)'
+    : raw.startsWith('"') ? 'is in quotes but is not valid JSON' : 'is not JSON';
+  throw new HttpError(503, `FIREBASE_SERVICE_ACCOUNT ${shape} (${raw.length} characters).`);
+}
+
 let cached = null;   // { token, exp }
 let pending = null;  // one sign-in at a time, even when reads go out together
 
@@ -22,16 +47,11 @@ function accessToken() {
 }
 
 async function signIn() {
-  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
-  let sa;
-  try { sa = JSON.parse(raw); }
-  catch {
-    // Pasted with real line breaks inside the key: turn them back into \n
-    try { sa = JSON.parse(raw.replace(/("private_key"\s*:\s*")([^"]*)"/, (m, k, v) => `${k}${v.replace(/\r?\n/g, '\\n')}"`)); }
-    catch { throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT is missing or not valid JSON.'); }
-  }
+  const sa = serviceAccount();
   if (!sa.client_email || !sa.private_key) throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT has no client_email or private_key.');
-  const key = await importPKCS8(sa.private_key, 'RS256');
+  let key;
+  try { key = await importPKCS8(String(sa.private_key).replace(/\\n/g, '\n'), 'RS256'); }
+  catch { throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT has a private_key that is not a valid key.'); }
   const now = Math.floor(Date.now() / 1000);
   const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/datastore' })
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
@@ -45,7 +65,7 @@ async function signIn() {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error(`Google sign-in for Firestore failed (${r.status})`);
+  if (!r.ok || !j.access_token) throw new HttpError(502, `Google refused the service account (${r.status} ${String(j.error || '').slice(0, 40)}).`);
   cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return cached.token;
 }
