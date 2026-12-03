@@ -11,4 +11,6 @@
   new version shows from the next open (a toast offers it right away).
 - On open the app shows the last-known data saved in localStorage (`hh-snapshot-v1`), then
   the live Firestore data replaces it. Nothing is sent to the server until the live data is in.
-- `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- The schedule rules live in `shared/schedule.js` (pure module; `api/_schedule.js` re-exports it).
+  Until the app imports it, the page keeps its own copy: change both together.
+  `node --test tests/server` checks the server and compares the module with the original page engine.

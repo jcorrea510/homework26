@@ -23,25 +23,42 @@ run `npm install` once, then `npm run assets` (see CLAUDE.md).
 ## How it works
 
 - Whenever the schedule changes (start, restart, a task checked off, a break, a duration
-  edit), and each time the app opens, it sends the list of upcoming "Time to start" /
-  "Time's up" notifications to `api/push-plan`. A new list replaces the old one.
+  edit), and each time the app opens, it sends the list of upcoming notifications to
+  `api/push-plan`. A new list replaces the old one.
+- Which notifications go out is set in the app and saved as `notify` in the settings doc
+  (missing fields use the defaults): **Time to start**, **N minutes left** (1, 2, 3, 5, 10 or
+  15 before a task's time is up; none for a task shorter than that), **Time's up** (with or
+  without "Next up: …"), and **Break's over** (5–30 minutes into a break).
 - That wakes `api/tick`, which sends each notification at its exact second to every device
   signed in to your account. It hands off to a fresh copy of itself every 45 seconds
   (Vercel functions have a time limit) and stops when nothing is left.
-- During a break nothing is scheduled. Ending the break sends the new times.
+- During a break only the Break's over reminder is scheduled. Ending the break sends the new times.
 
 ## Lock Screen buttons (Live Activity)
 
 With PushWard connected, the Lock Screen card has **Done** and **+5 min** buttons. They
 send a silent request to `api/live-action`, which makes the same change the app's own
-buttons make (in Firestore) and then refreshes the notifications and the card.
+buttons make (in Firestore) and then refreshes the notifications and the card, using the
+same `notify` settings (read from Firestore with the rest).
 
 - Needs the env var `FIREBASE_SERVICE_ACCOUNT` (Firebase → Project settings → Service
   accounts → Generate new private key; paste the whole JSON). `GET /api/live-action`
   answers `{ ready: true }` once it works.
 - The card carries a per-account token that can only do these two things to the task it
   shows. Disconnecting PushWard forgets it.
-- `api/_schedule.js` mirrors the schedule rules in `index.html`; change both together.
+- The schedule rules (schedule, Lock Screen plan, notification list, Done / +5 min) live in
+  `shared/schedule.js`, a plain module with no Node or browser APIs; `api/_schedule.js`
+  re-exports it and Vercel bundles it with the functions. It is also served as a static file,
+  so nothing secret goes in it.
 - Tapping the card opens the site in Safari. iOS has no way for a Live Activity to open a Home
   Screen web app (`webapp://` was tried and only opened PushWard); a native app would be needed.
 - iOS treats these taps as best-effort, so now and then one may not go through.
+
+## Server tests
+
+`node --test tests/server` (or `npm run test:server`) runs the notification rules, a
+check against the original in-page schedule engine over thousands of random schedules,
+and `api/live-action`, `api/push-plan` and `api/tick` end to end. Those use a throwaway
+local Postgres (found under `/usr/lib/postgresql/*/bin`, or set `PG_BIN`) and stand-ins
+for Firestore, Google sign-in and PushWard, so nothing goes over the network; without
+Postgres that part is skipped.
