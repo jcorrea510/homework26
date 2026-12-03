@@ -185,12 +185,10 @@ function siteUrl() {
   return host ? `https://${host.replace(/^https?:\/\//, '')}/` : null;
 }
 
-/** Where tapping the card goes. A plain https link always opens Safari; iOS 26 is reported to
-    open an installed Home Screen web app for webapp://<its address> (not documented by Apple).
-    LIVE_TAP=safari in Vercel goes back to the plain link. */
+/** Where tapping the card goes: the site, which opens in Safari. iOS gives a Live Activity no
+    way to open a Home Screen web app; webapp:// was tried (Dec 2026) and just opened PushWard. */
 function tapUrl(site) {
-  if (!site) return null;
-  return process.env.LIVE_TAP === 'safari' ? site : site.replace(/^https:/, 'webapp:');
+  return site || null;
 }
 
 const clip = (v, n) => String(v ?? '').slice(0, n);
@@ -265,11 +263,6 @@ export async function syncLive(uid, now = Date.now()) {
   let r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
   if (r.status === 404) {                       // deleted on PushWard's side: make it again
     await ensureActivity(row.key);
-    r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
-  }
-  if ((r.status === 400 || r.status === 422) && /^webapp:/.test(view.content.tap_action?.url || '')) {
-    // PushWard refused the web app link: keep the card working with the plain one
-    view.content.tap_action = { url: siteUrl(), foreground: true };
     r = await pushward(row.key, 'PATCH', `/activities/${LIVE_SLUG}`, { state: 'ongoing', content: view.content });
   }
   if (r.ok) await sql`UPDATE hh_live SET sent_sig = ${view.sig}, updated_at = now() WHERE uid = ${uid}`;
